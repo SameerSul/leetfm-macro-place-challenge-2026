@@ -1,6 +1,8 @@
 # Improving Ariane133 setup timing by opening a macro channel
 
-On Ariane133, translating one hierarchy leaf 0.75 µm left and 0.75 µm up improved both estimated setup timing metrics after clock-tree synthesis and global routing. The leaf contains eight SRAMs and 47 owned soft clusters. The physical flow fixes the SRAMs and places 89,088 standard cells from scratch. Both placements miss the 1.3 ns target.
+**The timing gain depends on coordinate precision.** The physically grid-aligned repeat worsened both setup metrics. Use this search to generate alternatives for measurement. The data support keeping the production incumbent.
+
+On the original challenge coordinates, translating one hierarchy leaf 0.75 µm left and 0.75 µm up improved both estimated setup timing metrics after clock-tree synthesis and global routing. The leaf contains eight SRAMs and 47 owned soft clusters. The physical flow fixes the SRAMs and places 89,088 standard cells from scratch. Both placements miss the 1.3 ns target.
 
 | At the same post-CTS stage | Incumbent | Candidate | Difference |
 |---|---:|---:|---:|
@@ -76,6 +78,12 @@ for arm in incumbent candidate; do
     -threads 2 -exit /trial.tcl > "$TRIAL/$arm/openroad.log" 2>&1 || exit 1
 done
 ```
+
+## Physical manufacturing grid
+
+On the original exported DEF, the detailed router rejected an SRAM pin shape that lay off the 10 DBU (0.005 µm) manufacturing grid. For both placements we snapped all SRAM lower-left coordinates from the exported DEF to the nearest 10 DBU (ties to even), then reran the full placement, CTS and global route on the same floorplan. Maximum SRAM center change relative to the float32 challenge coordinates was 0.00257 µm. Both rounded placements passed legality, reconstructed hierarchy limits and independent RTL tags, and the candidate continued to improve proxy.
+
+The timing result reversed. Worst slack went from −1.96 ns (incumbent) to −2.02 ns (candidate), and total negative slack went from −13,513.37 ns to −13,634.92 ns. The solver places standard cells and builds clock trees independently after the input change. This comparison measures the entire resulting layout. The original 60 ps gain does not carry over to the grid-aligned flow. [Grid-aligned physical metrics and DEF hashes](benchmarks/2026-12-10-ariane133-grid.tsv)
 
 ## Independent NVDLA trial
 
