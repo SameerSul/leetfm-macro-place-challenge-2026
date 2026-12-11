@@ -132,6 +132,7 @@ build_dreamplace() {
         -DCMAKE_DISABLE_FIND_PACKAGE_LPSOLVE=ON \
         -DCMAKE_INSTALL_PREFIX="$INSTALL_DIR" \
         -DCMAKE_PREFIX_PATH="$torch_cmake;$TOOLCHAIN" \
+        -DCMAKE_INCLUDE_PATH="$TOOLCHAIN/targets/x86_64-linux/include" \
         -DPython_EXECUTABLE="$python" \
         -DPYTHON_EXECUTABLE="$python" \
         -DCMAKE_C_COMPILER="$TOOLCHAIN/bin/x86_64-conda-linux-gnu-gcc" \
