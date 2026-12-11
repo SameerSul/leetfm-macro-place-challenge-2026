@@ -1,0 +1,44 @@
+name: Native placement benchmark
+on:
+  push:
+    branches: [codex/native-placement-benchmarks]
+    paths:
+      - '.github/workflows/placement-benchmark.yml'
+      - 'test/diagnostic/profile_hierarchy_splits.py'
+permissions:
+  contents: read
+jobs:
+  split-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - name: Install CPU evaluator
+        run: |
+          uv venv --python 3.12
+          uv pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install numpy==2.4.2 numba==0.65.1 matplotlib tqdm absl-py
+      - name: Compare split outputs, time and memory
+        env:
+          OMP_NUM_THREADS: 1
+          OPENBLAS_NUM_THREADS: 1
+          MKL_NUM_THREADS: 1
+        run: |
+          mkdir -p results
+          lscpu > results/cpu.txt
+          .venv/bin/python -VV > results/python.txt
+          uv pip freeze > results/dependencies.txt
+          .venv/bin/python test/diagnostic/profile_hierarchy_splits.py \
+            ibm01 ibm02 ibm03 ibm04 ibm06 ibm07 ibm08 ibm09 ibm10 ibm11 ibm12 ibm13 ibm14 ibm15 ibm16 ibm17 ibm18 \
+            ariane133 ariane136 mempool_tile nvdla --repeats 5 --out results/splits
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-split-replay
+          path: results/

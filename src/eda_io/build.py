@@ -8,7 +8,8 @@ That gives exact TILOS scoring and identical placer behavior for free.
 What the conversion does, for any input combination:
   - hard macros   = components whose LEF CLASS is BLOCK (or, with no BLOCK
                     masters anywhere, components much larger than the median)
-  - soft macros   = standard cells clustered into groups (by location when
+  - fixed cells   = individual fixed hard nodes, including standard cells
+  - soft macros   = movable standard cells clustered into groups (by location when
                     placed, by connectivity when not)
   - blockages     = dummy fixed hard macros covering the keep-out rect
   - die area      = DEF DIEAREA, else a square sized from total area
@@ -18,7 +19,7 @@ What the conversion does, for any input combination:
 
 import math
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -41,6 +42,7 @@ class BuildResult:
     workdir: Path  # where netlist.pb.txt / initial.plc were written
     origin: Tuple[float, float] = (0.0, 0.0)  # die-area lower-left (microns)
     dropped: List[str] = field(default_factory=list)  # comps with no master
+    fixed_cells: set[str] = field(default_factory=set)  # obstacles excluded from macro Tcl
 
     def placements_um(self, placement) -> Dict[str, Tuple[float, float]]:
         """Map a placement tensor back to per-component lower-left microns.
@@ -56,6 +58,9 @@ class BuildResult:
             if name.startswith(BLOCKAGE_PREFIX):
                 continue
             comp = self.design.components[name]
+            if comp.status == "FIXED" and comp.pos is not None:
+                out[name] = comp.pos
+                continue
             w, h = self.design.size_of(comp)
             out[name] = (pos[i, 0] - w / 2 + ox, pos[i, 1] - h / 2 + oy)
         nh = len(self.hard_names)
@@ -89,7 +94,8 @@ def build_benchmark(
                or design.masters[c.master].width <= 0]
     comps = {n: c for n, c in design.components.items() if n not in dropped}
 
-    hard, cells = _classify(design, comps)
+    hard, fixed_cells, cells = _classify(design, comps)
+    hard.extend(fixed_cells)
     canvas_w, canvas_h = _canvas(design, comps, utilization)
     # DEF coordinates are absolute; the placer canvas starts at (0, 0)
     ox, oy = design.die_area[:2] if design.die_area else (0.0, 0.0)
@@ -150,10 +156,13 @@ def build_benchmark(
     benchmark._cached_plc = plc  # exact scoring without an ICCAD04 path
     _attach_net_tensors(benchmark, nets, len(hard_names))
 
+    if design.die_area is None:
+        design = replace(design, die_area=(0.0, 0.0, benchmark.canvas_width, benchmark.canvas_height))
+
     return BuildResult(
         benchmark=benchmark, plc=plc, design=design, hard_names=hard_names,
         soft_members=clusters, soft_seed=soft_seed, port_names=ports,
-        workdir=workdir, origin=(ox, oy), dropped=dropped,
+        workdir=workdir, origin=(ox, oy), dropped=dropped, fixed_cells=set(fixed_cells),
     )
 
 
@@ -161,20 +170,22 @@ def build_benchmark(
 
 
 def _classify(design, comps):
-    """Split components into hard macros and standard cells."""
+    """Separate macros, fixed cell obstacles, and clusterable cells."""
     have_blocks = any(m.is_block for m in design.masters.values())
     areas = sorted(design.masters[c.master].width * design.masters[c.master].height
                    for c in comps.values())
     median = areas[len(areas) // 2] if areas else 0.0
-    hard, cells = [], []
+    hard, fixed_cells, cells = [], [], []
     for name, comp in comps.items():
         master = design.masters[comp.master]
         if master.is_block or (not have_blocks
                                and master.width * master.height > max(10 * median, 4.0)):
             hard.append(name)
+        elif comp.status == "FIXED":
+            fixed_cells.append(name)
         else:
             cells.append(name)
-    return hard, cells
+    return hard, fixed_cells, cells
 
 
 def _canvas(design, comps, utilization):

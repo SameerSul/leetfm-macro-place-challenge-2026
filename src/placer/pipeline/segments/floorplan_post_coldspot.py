@@ -1236,6 +1236,7 @@ def run_post_coldspot_finalize(
     audit_t0 = time.perf_counter()
     pre_audit_proxy = float(full_proxy)
     pre_audit_quality = float(final_quality)
+    checkpoint_proxy = None
     if _is_hard_valid(audit_checkpoint_h):
         if audit_checkpoint_quality <= audit_limit and audit_checkpoint_vector_passed:
             checkpoint_proxy = float(
@@ -1248,10 +1249,10 @@ def run_post_coldspot_finalize(
                     plc,
                 )
             )
+            if consume_final_audit_exact is not None:
+                consume_final_audit_exact(exact=1)
             if (not audit_passed) or checkpoint_proxy < full_proxy - 1.0e-9:
                 full_proxy = checkpoint_proxy
-                if consume_final_audit_exact is not None:
-                    consume_final_audit_exact(exact=1)
                 legal = audit_checkpoint_h.copy()
                 s_pos = audit_checkpoint_s.copy()
                 full = np.vstack([legal, s_pos]).astype(np.float32)
@@ -1277,6 +1278,7 @@ def run_post_coldspot_finalize(
     _log_stage_timing(
         "final_audit",
         time.perf_counter() - audit_t0,
+        checkpoint_exact_scored=int(checkpoint_proxy is not None),
         rollback=bool(audit_rollback),
         audit_passed=bool(audit_passed),
         score_before=float(pre_audit_proxy),

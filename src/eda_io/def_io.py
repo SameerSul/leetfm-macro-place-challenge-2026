@@ -233,7 +233,9 @@ def _patch_def(text, design, placements):
 
 def _fresh_def(design, placements):
     dbu = design.dbu_per_micron
-    x0, y0, x1, y1 = design.die_area or (0, 0, 0, 0)
+    if design.die_area is None:
+        raise ValueError("A fresh DEF needs a die area; use build_benchmark(design).design")
+    x0, y0, x1, y1 = design.die_area
     lines = [
         "VERSION 5.8 ;",
         'DIVIDERCHAR "/" ;',

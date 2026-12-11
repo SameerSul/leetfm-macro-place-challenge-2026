@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,9 +19,17 @@ if str(REPO_ROOT) not in sys.path:
 from macro_place._plc import PlacementCost  # noqa: E402
 
 try:  # source of truth lives in the forward converter
-    from .pb_to_bookshelf import _sanitize  # noqa: E402
+    from .pb_to_bookshelf import _bookshelf_names  # noqa: E402
 except ImportError:  # standalone (non-package) invocation
-    from pb_to_bookshelf import _sanitize  # type: ignore  # noqa: E402
+    from pb_to_bookshelf import _bookshelf_names  # type: ignore  # noqa: E402
+
+
+def _read_names(plc, bookshelf_dir: Path, design: str) -> dict[str, str]:
+    path = bookshelf_dir / f"{design}.names.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    # Earlier exports used the same allocation order but did not save the map.
+    return _bookshelf_names(plc)
 
 
 @dataclass
@@ -100,13 +109,7 @@ def read_dreamplace_positions(
     scale = float(scale_file.read_text().strip())
     sizes = _read_node_sizes(nodes_file)
     pl = _read_pl(output_pl)
-
-    # Build sanitized-name to TILOS hard-macro index map.
-    name_to_hard_idx: Dict[str, int] = {}
-    for tilos_idx in plc.hard_macro_indices:
-        node = plc.modules_w_pins[tilos_idx]
-        sanitized = _sanitize(node.get_name())
-        name_to_hard_idx[sanitized] = tilos_idx
+    names = _read_names(plc, bookshelf_dir, design)
 
     n_hard = len(plc.hard_macro_indices)
     out = np.zeros((n_hard, 2), dtype=np.float64)
@@ -114,7 +117,7 @@ def read_dreamplace_positions(
     # Keep the same order as `plc.hard_macro_indices`.
     for out_idx, tilos_idx in enumerate(plc.hard_macro_indices):
         node = plc.modules_w_pins[tilos_idx]
-        sanitized = _sanitize(node.get_name())
+        sanitized = names.get(node.get_name())
         if sanitized in pl and sanitized in sizes:
             x_ll, y_ll, _fixed = pl[sanitized]
             sz = sizes[sanitized]
@@ -183,12 +186,13 @@ def read_dreamplace_positions_full(
     scale = float(scale_file.read_text().strip())
     sizes = _read_node_sizes(nodes_file)
     pl = _read_pl(output_pl)
+    names = _read_names(plc, bookshelf_dir, design)
 
     def _read_set(tilos_idxs):
         out = np.zeros((len(tilos_idxs), 2), dtype=np.float64)
         for out_idx, tilos_idx in enumerate(tilos_idxs):
             node = plc.modules_w_pins[tilos_idx]
-            sanitized = _sanitize(node.get_name())
+            sanitized = names.get(node.get_name())
             if sanitized in pl and sanitized in sizes:
                 x_ll, y_ll, _fixed = pl[sanitized]
                 sz = sizes[sanitized]

@@ -1,0 +1,41 @@
+name: Build pinned placement runtime
+on:
+  push:
+    branches: [codex/native-placement-benchmarks]
+    paths:
+      - '.github/workflows/placement-native-build.yml'
+      - 'scripts/dreamplace/**'
+      - 'scripts/patch_dreamplace_install.py'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 250
+    env:
+      UV_PYTHON_INSTALL_DIR: /home/runner/viva-python
+      DREAMPLACE_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - name: Compile and preflight native solver
+        run: bash scripts/dreamplace/ci_prepare.sh
+      - name: Package the verified runtime
+        run: |
+          # Preserve symlinks, hard links, executable bits and the configured install paths.
+          tar -I 'zstd -1 -T2' -cf "$RUNNER_TEMP/vivaplace-runtime.tar.zst" \
+            dreamplace_build/install dreamplace_build/dpenv dreamplace_build/mamba/envs/dptool
+          cd "$RUNNER_TEMP"
+          sha256sum vivaplace-runtime.tar.zst > vivaplace-runtime.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vivaplace-runtime
+          path: |
+            ${{ runner.temp }}/vivaplace-runtime.tar.zst
+            ${{ runner.temp }}/vivaplace-runtime.sha256
+          compression-level: 0
+          retention-days: 2

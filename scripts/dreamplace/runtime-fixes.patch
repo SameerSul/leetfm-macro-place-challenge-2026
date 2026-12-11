@@ -176,3 +176,15 @@ diff --git a/dreamplace/ops/greedy_legalize/src/legalize_bin_cpu.cpp b/dreamplac
 +    bool, int*);
  
  DREAMPLACE_END_NAMESPACE
+diff --git a/cmake/TorchExtension.cmake b/cmake/TorchExtension.cmake
+--- a/cmake/TorchExtension.cmake
++++ b/cmake/TorchExtension.cmake
+@@ -15,4 +15,8 @@
+ list(GET TORCH_OUTPUT_LIST 0 TORCH_INSTALL_PREFIX)
+ list(GET TORCH_OUTPUT_LIST 1 TORCH_ENABLE_CUDA)
++# Build the CUDA wheel's extensions on CPU-only hosts with an explicit toolkit.
++if(CUDA_TOOLKIT_ROOT_DIR AND EXISTS "${TORCH_INSTALL_PREFIX}/lib/libtorch_cuda.so")
++  set(TORCH_ENABLE_CUDA 1)
++endif()
+ list(GET TORCH_OUTPUT_LIST 2 TORCH_VERSION)
+ string(REPLACE "." ";" TORCH_VERSION_LIST ${TORCH_VERSION})

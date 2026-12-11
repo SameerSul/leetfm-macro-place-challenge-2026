@@ -7,9 +7,11 @@ import json
 import base64
 import os
 import subprocess
+import tempfile
 import threading
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Mapping, Optional
 
@@ -27,7 +29,7 @@ from macro_place._plc import PlacementCost  # noqa: E402
 from utils import constants as const  # noqa: E402
 
 # Disk cache keyed by input files and DREAMPlace settings.
-CACHE_VERSION = "v4"
+CACHE_VERSION = "v5"
 
 
 def dreamplace_design_name(benchmark_dir: str | Path) -> str:
@@ -68,7 +70,7 @@ def _cache_key(
         f"rci={int(random_center_init)}|density={float(target_density):.12g}|"
         f"grp={group_sig}|tmpfix={temporary_fixed_sig}"
     )
-    # Preserve existing CPU caches; CUDA trajectories need their own entries.
+    # CUDA and CPU produce distinct trajectories.
     if gpu:
         raw += "|backend=cuda"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
@@ -78,9 +80,9 @@ def _group_sig(cluster_groups, group_weight) -> str:
     """Stable fingerprint of grouping config for the cache key."""
     if not cluster_groups or group_weight <= 0:
         return ""
-    n_groups = len(cluster_groups)
-    n_members = sum(len(g) for g in cluster_groups)
-    return f"w{int(group_weight)}-g{n_groups}-m{n_members}"
+    # Bookshelf uses group order for net names and the first member as the driver.
+    payload = json.dumps([int(group_weight), cluster_groups], separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _temporary_fixed_sig(
@@ -103,14 +105,9 @@ def _temporary_fixed_sig(
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
-def _cache_paths(work_dir: Path, key: str) -> "tuple[Path, Path]":
-    """Returns (npz_path, meta_path) for a given cache key."""
-    return (work_dir / f"cached_{key}.npz", work_dir / f"cached_{key}.json")
-
-
 def _try_load_cache(work_dir: Path, key: str) -> "Optional[tuple[np.ndarray, np.ndarray]]":
-    npz_path, meta_path = _cache_paths(work_dir, key)
-    if not (npz_path.exists() and meta_path.exists()):
+    npz_path = work_dir / f"cached_{key}.npz"
+    if not npz_path.exists():
         return None
     try:
         with np.load(npz_path) as data:
@@ -122,10 +119,12 @@ def _try_load_cache(work_dir: Path, key: str) -> "Optional[tuple[np.ndarray, np.
 
 
 def _write_cache(work_dir: Path, key: str, hard: np.ndarray, soft: np.ndarray) -> None:
-    npz_path, meta_path = _cache_paths(work_dir, key)
+    # Stage on the same filesystem; readers can only open complete archives.
     try:
-        np.savez_compressed(npz_path, hard_pos=hard, soft_pos=soft)
-        meta_path.write_text(json.dumps({"key": key, "ts": time.time()}))
+        with tempfile.TemporaryDirectory(dir=work_dir) as staging:
+            archive = Path(staging) / "placement.npz"
+            np.savez_compressed(archive, hard_pos=hard, soft_pos=soft)
+            archive.replace(work_dir / f"cached_{key}.npz")
     except Exception:
         # Cache write is best-effort; never fail the placer because of it.
         pass
@@ -317,8 +316,8 @@ def run_dreamplace(
 
     benchmark_dir = Path(benchmark_dir).resolve()
     design = dreamplace_design_name(benchmark_dir)
-    work_dir = Path(scratch_root).resolve() / design
-    work_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir = Path(scratch_root).resolve() / design
+    cache_dir.mkdir(parents=True, exist_ok=True)
 
     # Disk-cache fast path.
     cache_key = _cache_key(
@@ -337,7 +336,7 @@ def run_dreamplace(
         target_density=target_density,
         gpu=gpu,
     )
-    cached = _try_load_cache(work_dir, cache_key) if _use_final_cache(event_sink) else None
+    cached = _try_load_cache(cache_dir, cache_key) if _use_final_cache(event_sink) else None
     if cached is not None:
         hard_pos, soft_pos = cached
         print(
@@ -348,182 +347,193 @@ def run_dreamplace(
             return hard_pos, soft_pos
         return hard_pos
 
-    # Convert to Bookshelf.
-    convert(
-        str(benchmark_dir),
-        str(work_dir),
-        design=design,
-        soft_macros_movable=soft_macros_movable,
-        plc=plc,
-        cluster_groups=cluster_groups,
-        group_weight=group_weight,
-        temporary_fixed_positions=temporary_fixed_positions,
-    )
+    if keep_log:
+        run_directory = nullcontext(tempfile.mkdtemp(prefix="run-", dir=cache_dir))
+    else:
+        run_directory = tempfile.TemporaryDirectory(prefix="run-", dir=cache_dir)
+    with run_directory as directory:
+        work_dir = Path(directory)
+        if keep_log:
+            print(f"  [dreamplace] {design}: solver files in {work_dir}")
+        # Convert to Bookshelf.
+        if plc is None:
+            netlist = benchmark_dir / "netlist.pb.txt"
+            if not netlist.is_file():
+                raise FileNotFoundError(f"netlist not found: {netlist}")
+            plc = PlacementCost(str(netlist))
+            init_plc = benchmark_dir / "initial.plc"
+            if init_plc.exists():
+                plc.restore_placement(str(init_plc), ifInital=True, ifReadComment=True)
 
-    # Write DREAMPlace config.
-    result_dir = work_dir / "results"
-    result_dir.mkdir(parents=True, exist_ok=True)
-    cfg = _default_dreamplace_config(
-        aux_input=str(work_dir / f"{design}.aux"),
-        result_dir=str(result_dir),
-        random_seed=random_seed,
-        iterations=iterations,
-        num_threads=num_threads,
-        random_center_init=random_center_init,
-        target_density=target_density,
-        gpu=gpu,
-    )
-    cfg["vivaplace_sample_every"] = max(1, int(sample_every)) if event_sink is not None else 0
-    cfg_path = work_dir / f"{design}.json"
-    cfg_path.write_text(json.dumps(cfg, indent=2))
-
-    # Run DREAMPlace.
-    env = os.environ.copy()
-    pythonpath = f"{DREAMPLACE_INSTALL}:{DREAMPLACE_INSTALL / 'dreamplace'}"
-    if env.get("PYTHONPATH"):
-        pythonpath = pythonpath + ":" + env["PYTHONPATH"]
-    env["PYTHONPATH"] = pythonpath
-    # Cap DREAMPlace CPU pools to the requested thread count.
-    nt = str(max(1, int(num_threads)))
-    env["OMP_NUM_THREADS"] = nt
-    env["MKL_NUM_THREADS"] = nt
-    env["OPENBLAS_NUM_THREADS"] = nt
-    env["NUMEXPR_NUM_THREADS"] = nt
-
-    def emit_progress(line: str) -> None:
-        """Decode one DREAMPlace lower-left frame into VivaPlace centers."""
-        from visualizer.events import emit_event
-        from .bookshelf_to_pb import _read_node_sizes
-        from .pb_to_bookshelf import _sanitize
-
-        iteration, lower_left = _decode_progress_payload(line)
-        nodes = []
-        with (work_dir / f"{design}.nodes").open() as stream:
-            for raw_line in stream:
-                parts = raw_line.split()
-                if len(parts) >= 3 and parts[0] not in {"UCLA", "NumNodes", "NumTerminals"}:
-                    is_terminal = len(parts) >= 4 and parts[3].lower().startswith("terminal")
-                    if not is_terminal:
-                        nodes.append(parts[0])
-        if len(nodes) != lower_left.shape[0]:
-            raise ValueError("DREAMPlace movable-node ordering mismatch")
-        scale = float((work_dir / f"{design}.scale").read_text().strip())
-        sizes = _read_node_sizes(work_dir / f"{design}.nodes")
-        output_by_name = {}
-        if plc is not None:
-            for out_idx, module_idx in enumerate(
-                list(plc.hard_macro_indices) + list(plc.soft_macro_indices)
-            ):
-                output_by_name[_sanitize(plc.modules_w_pins[module_idx].get_name())] = out_idx
-        indices = []
-        centers = []
-        for name, xy in zip(nodes, lower_left):
-            if name not in output_by_name or name not in sizes:
-                continue
-            size = sizes[name]
-            indices.append(int(output_by_name[name]))
-            centers.append(
-                [
-                    (float(xy[0]) + size.width / 2.0) / scale,
-                    (float(xy[1]) + size.height / 2.0) / scale,
-                ]
-            )
-        emit_event(
-            event_sink,
-            "dreamplace_progress",
-            seed_name=seed_name,
-            iteration=iteration,
-            indices=indices,
-            new_positions=centers,
-            metrics_stale=True,
+        convert(
+            str(benchmark_dir),
+            str(work_dir),
+            design=design,
+            soft_macros_movable=soft_macros_movable,
+            plc=plc,
+            cluster_groups=cluster_groups,
+            group_weight=group_weight,
+            temporary_fixed_positions=temporary_fixed_positions,
         )
 
-    log_target = (work_dir / "dreamplace.log").open("w") if keep_log else subprocess.DEVNULL
-    t0 = time.time()
-    try:
-        if event_sink is None:
-            subprocess.run(
-                [str(VENV_PYTHON), str(DREAMPLACE_PLACER), str(cfg_path)],
-                cwd=str(DREAMPLACE_INSTALL),
-                env=env,
-                stdout=log_target,
-                stderr=subprocess.STDOUT,
-                check=True,
-                timeout=timeout_s,
+        # Write DREAMPlace config.
+        result_dir = work_dir / "results"
+        result_dir.mkdir(parents=True, exist_ok=True)
+        cfg = _default_dreamplace_config(
+            aux_input=str(work_dir / f"{design}.aux"),
+            result_dir=str(result_dir),
+            random_seed=random_seed,
+            iterations=iterations,
+            num_threads=num_threads,
+            random_center_init=random_center_init,
+            target_density=target_density,
+            gpu=gpu,
+        )
+        cfg["vivaplace_sample_every"] = max(1, int(sample_every)) if event_sink is not None else 0
+        cfg_path = work_dir / f"{design}.json"
+        cfg_path.write_text(json.dumps(cfg, indent=2))
+
+        # Run DREAMPlace.
+        env = os.environ.copy()
+        pythonpath = f"{DREAMPLACE_INSTALL}:{DREAMPLACE_INSTALL / 'dreamplace'}"
+        if env.get("PYTHONPATH"):
+            pythonpath = pythonpath + ":" + env["PYTHONPATH"]
+        env["PYTHONPATH"] = pythonpath
+        # Cap DREAMPlace CPU pools to the requested thread count.
+        nt = str(max(1, int(num_threads)))
+        env["OMP_NUM_THREADS"] = nt
+        env["MKL_NUM_THREADS"] = nt
+        env["OPENBLAS_NUM_THREADS"] = nt
+        env["NUMEXPR_NUM_THREADS"] = nt
+
+        output_by_name = {}
+        if event_sink is not None:
+            from .bookshelf_to_pb import _read_names
+
+            names = _read_names(plc, work_dir, design)
+            for out_idx, idx in enumerate([*plc.hard_macro_indices, *plc.soft_macro_indices]):
+                output_by_name[names[plc.modules_w_pins[idx].get_name()]] = out_idx
+
+        def emit_progress(line: str) -> None:
+            """Decode one DREAMPlace lower-left frame into VivaPlace centers."""
+            from visualizer.events import emit_event
+            from .bookshelf_to_pb import _read_node_sizes
+
+            iteration, lower_left = _decode_progress_payload(line)
+            nodes = []
+            with (work_dir / f"{design}.nodes").open() as stream:
+                for raw_line in stream:
+                    parts = raw_line.split()
+                    if len(parts) >= 3 and parts[0] not in {"UCLA", "NumNodes", "NumTerminals"}:
+                        is_terminal = len(parts) >= 4 and parts[3].lower().startswith("terminal")
+                        if not is_terminal:
+                            nodes.append(parts[0])
+            if len(nodes) != lower_left.shape[0]:
+                raise ValueError("DREAMPlace movable-node ordering mismatch")
+            scale = float((work_dir / f"{design}.scale").read_text().strip())
+            sizes = _read_node_sizes(work_dir / f"{design}.nodes")
+            indices = []
+            centers = []
+            for name, xy in zip(nodes, lower_left):
+                if name not in output_by_name or name not in sizes:
+                    continue
+                size = sizes[name]
+                indices.append(int(output_by_name[name]))
+                centers.append(
+                    [
+                        (float(xy[0]) + size.width / 2.0) / scale,
+                        (float(xy[1]) + size.height / 2.0) / scale,
+                    ]
+                )
+            emit_event(
+                event_sink,
+                "dreamplace_progress",
+                seed_name=seed_name,
+                iteration=iteration,
+                indices=indices,
+                new_positions=centers,
+                metrics_stale=True,
             )
-        else:
-            proc = subprocess.Popen(
-                [str(VENV_PYTHON), str(DREAMPLACE_PLACER), str(cfg_path)],
-                cwd=str(DREAMPLACE_INSTALL),
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-            )
-            progress_enabled = True
-            timed_out = False
 
-            def kill_on_timeout():
-                nonlocal timed_out
-                timed_out = True
-                proc.kill()
+        log_target = (work_dir / "dreamplace.log").open("w") if keep_log else subprocess.DEVNULL
+        t0 = time.time()
+        try:
+            if event_sink is None:
+                subprocess.run(
+                    [str(VENV_PYTHON), str(DREAMPLACE_PLACER), str(cfg_path)],
+                    cwd=str(DREAMPLACE_INSTALL),
+                    env=env,
+                    stdout=log_target,
+                    stderr=subprocess.STDOUT,
+                    check=True,
+                    timeout=timeout_s,
+                )
+            else:
+                proc = subprocess.Popen(
+                    [str(VENV_PYTHON), str(DREAMPLACE_PLACER), str(cfg_path)],
+                    cwd=str(DREAMPLACE_INSTALL),
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    bufsize=1,
+                )
+                progress_enabled = True
+                timed_out = False
 
-            timeout_timer = threading.Timer(float(timeout_s), kill_on_timeout)
-            timeout_timer.daemon = True
-            timeout_timer.start()
-            try:
-                assert proc.stdout is not None
-                for line in proc.stdout:
-                    if keep_log and hasattr(log_target, "write"):
-                        log_target.write(line)
-                    if progress_enabled and line.startswith("VIVAPLACE_PROGRESS "):
-                        try:
-                            emit_progress(line)
-                        except Exception:
-                            progress_enabled = False
-                return_code = proc.wait()
-            except BaseException:
-                proc.kill()
-                proc.wait()
-                raise
-            finally:
-                timeout_timer.cancel()
-            if timed_out:
-                raise subprocess.TimeoutExpired(proc.args, timeout_s)
-            if return_code:
-                raise subprocess.CalledProcessError(return_code, proc.args)
-    finally:
-        if hasattr(log_target, "close"):
-            log_target.close()
-    dp_time = time.time() - t0
+                def kill_on_timeout():
+                    nonlocal timed_out
+                    timed_out = True
+                    proc.kill()
 
-    # Convert results back to TILOS coordinates.
-    if plc is None:
-        plc = PlacementCost(str(benchmark_dir / "netlist.pb.txt"))
-        init_plc = benchmark_dir / "initial.plc"
-        if init_plc.exists():
-            plc.restore_placement(str(init_plc), ifInital=True, ifReadComment=True)
+                timeout_timer = threading.Timer(float(timeout_s), kill_on_timeout)
+                timeout_timer.daemon = True
+                timeout_timer.start()
+                try:
+                    assert proc.stdout is not None
+                    for line in proc.stdout:
+                        if keep_log and hasattr(log_target, "write"):
+                            log_target.write(line)
+                        if progress_enabled and line.startswith("VIVAPLACE_PROGRESS "):
+                            try:
+                                emit_progress(line)
+                            except Exception:
+                                progress_enabled = False
+                    return_code = proc.wait()
+                except BaseException:
+                    proc.kill()
+                    proc.wait()
+                    raise
+                finally:
+                    timeout_timer.cancel()
+                if timed_out:
+                    raise subprocess.TimeoutExpired(proc.args, timeout_s)
+                if return_code:
+                    raise subprocess.CalledProcessError(return_code, proc.args)
+        finally:
+            if hasattr(log_target, "close"):
+                log_target.close()
+        dp_time = time.time() - t0
 
-    # Cache hard and soft positions; return only hard positions.
-    try:
-        hard_pos, soft_pos = read_dreamplace_positions_full(plc, str(work_dir), design)
-        if _use_final_cache(event_sink):
-            _write_cache(work_dir, cache_key, hard_pos, soft_pos)
-        if return_full:
-            print(
-                f"  [dreamplace] {design}: {hard_pos.shape[0]} hard macros placed "
-                f"(backend={backend}, global-place {dp_time:.1f}s)"
-            )
-            return hard_pos, soft_pos
-        pos = hard_pos
-    except Exception:
-        pos = read_dreamplace_positions(plc, str(work_dir), design)
-    print(
-        f"  [dreamplace] {design}: {pos.shape[0]} hard macros placed "
-        f"(backend={backend}, global-place {dp_time:.1f}s)"
-    )
-    return pos
+        # Cache hard and soft positions; return only hard positions.
+        try:
+            hard_pos, soft_pos = read_dreamplace_positions_full(plc, str(work_dir), design)
+            if _use_final_cache(event_sink):
+                _write_cache(cache_dir, cache_key, hard_pos, soft_pos)
+            if return_full:
+                print(
+                    f"  [dreamplace] {design}: {hard_pos.shape[0]} hard macros placed "
+                    f"(backend={backend}, global-place {dp_time:.1f}s)"
+                )
+                return hard_pos, soft_pos
+            pos = hard_pos
+        except Exception:
+            pos = read_dreamplace_positions(plc, str(work_dir), design)
+        print(
+            f"  [dreamplace] {design}: {pos.shape[0]} hard macros placed "
+            f"(backend={backend}, global-place {dp_time:.1f}s)"
+        )
+        return pos
 
 
 def _main():

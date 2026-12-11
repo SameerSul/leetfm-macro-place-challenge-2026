@@ -194,12 +194,49 @@ def test_def_writer_patch_roundtrip(tmp_path):
     assert len(d2.nets) == 12
 
 
+def test_fixed_standard_cell_survives_cluster_translation(tmp_path, monkeypatch):
+    source = tmp_path / "fixed.def"
+    source.write_text(DEF.read_text().replace(
+        "- u0 INVX1 + PLACED", "- u0 INVX1 + FIXED"
+    ))
+    result = _build(tmp_path, lef=[LEF], def_file=source)
+    placement = result.benchmark.macro_positions.clone()
+    placement[result.benchmark.num_hard_macros:] += torch.tensor([1.0, 2.0])
+    out = tmp_path / "placed.def"
+    write_def(result.design, result.placements_um(placement), out, template_path=source)
+    placed = parse_def(out)
+    assert placed.components["u0"].pos == result.design.components["u0"].pos
+    assert placed.components["u0"].status == "FIXED"
+    assert result.benchmark.macro_fixed[result.hard_names.index("u0")]
+    assert all("u0" not in members for members in result.soft_members)
+    x, y = result.design.components["u1"].pos
+    assert placed.components["u1"].pos == pytest.approx((x + 1, y + 2), abs=0.0005)
+
+    # Run the CLI output path with the same placement used in the round trip.
+    import main as placer_module
+    import place_design
+
+    tcl = tmp_path / "place.tcl"
+    monkeypatch.setattr(placer_module.MacroPlacer, "place", lambda self, bench: placement)
+    monkeypatch.setattr(sys, "argv", [
+        "place_design", "--lef", str(LEF), "--def", str(source), "--out-tcl", str(tcl),
+        "--workdir", str(tmp_path / "cli_work"),
+    ])
+    place_design.main()
+    assert "u0" not in tcl.read_text()
+    assert "u_rom" in tcl.read_text()
+
+
 def test_def_writer_fresh(tmp_path):
     r = _build(tmp_path, lef=[LEF], verilog=VLG, liberty=[LIB])
     placements = r.placements_um(r.benchmark.macro_positions)
     out = tmp_path / "fresh.def"
     write_def(r.design, placements, out)  # no template
     d2 = parse_def(out)
+    assert d2.die_area == pytest.approx(
+        (0.0, 0.0, r.benchmark.canvas_width, r.benchmark.canvas_height),
+        abs=0.5 / r.design.dbu_per_micron,
+    )
     assert len(d2.components) == 17
     assert d2.components["u_ram0"].status == "PLACED"
     assert set(d2.io_pins) == {"clk", "rst", "in1", "out1"}

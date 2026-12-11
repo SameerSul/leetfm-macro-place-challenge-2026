@@ -73,7 +73,8 @@ are in [PROGRESS.md](PROGRESS.md), with detailed controls in the
 The required DREAMPlace runtime is reproducible from a clean checkout through
 `scripts/dreamplace/bootstrap.sh all`. Production probes representative native
 extensions and the DREAMPlace 4.1 BB-Nesterov optimizer in the build Python
-before placement. Bootstrap `preflight` additionally checks source patches,
+before placement. CPU-only build hosts compile CUDA extensions from the pinned
+CUDA-enabled PyTorch wheel and toolchain. Bootstrap `preflight` additionally checks source patches,
 source/install agreement, exact Python dependencies, and CUDA build support.
 The tracked runtime patch captures the installed zero-filler fixes, optional
 router guard, and RUDY logging alongside the CUB and progress patches.
@@ -132,8 +133,9 @@ implements it, and the constants that control it), see
 
 The [GPU graph comparison](../ml_data/gpu_graphs/20260911/results.md) is retained
 as experiment history. Its failed CUDA kernels are removed; the promising CPU
-split control remains in `test/diagnostic/profile_hierarchy_splits.py` and does
-not enter this flow. Candidate order, ownership, quotas, and gates are preserved.
+split controls run in `test/diagnostic/profile_hierarchy_splits.py`. The
+[CPU split replay](HIERARCHY_SPLIT_REPLAY.md) records the full-design and group-sized
+matrix comparison. Production continues to use Python graph splitting.
 
 The [GPU placement experiments](GPU_PLACEMENT_EXPERIMENTS.md) retain coordinated
 soft refinement offline. The slower, ineffective physical-net RUDY seed wrapper
@@ -147,6 +149,15 @@ Its acceptance path corrects float32 canvas rounding for eligible softs before
 the fresh exact gate; this remains a diagnostic operation.
 
 ## Flow
+
+The EDA converter represents fixed standard cells individually so legalization
+reserves their footprints. Only movable cells can follow a soft cluster during
+DEF export. For LEF + Verilog inputs, the exported die uses the benchmark canvas.
+
+Each uncached DREAMPlace solve uses a private working directory. The bridge saves
+each source node's unique Bookshelf name in `<design>.names.json` and uses it
+to decode final and live positions. It publishes completed coordinate archives
+to the shared cache.
 
 ```mermaid
 flowchart TD
@@ -399,6 +410,9 @@ final rollback audit. The component contract is an immutable eligibility
 gate; exact proxy ranks passing seeds. The hierarchy-band and headroom ranking
 modes are removed. Final void relocation feeds the complete audit directly;
 there is no final envelope-isolation or isolation-specific hard/soft replay.
+Each eligible checkpoint comparison consumes one final-audit exact score, including
+comparisons that retain the current placement. The final-audit timing event reports
+this count as `checkpoint_exact_scored` (zero or one).
 After checkpoint selection, one existing soft-relocation density lane tests
 at most 64 candidates. It freezes all hard positions, fixed softs, every
 active/child/parent soft role and bundle, and direct hard-connected softs.
@@ -597,7 +611,8 @@ The DREAMPlace bridge defaults to CPU; the source constant
 `utils.constants.DREAMPLACE_GPU = True` explicitly selects
 the first visible CUDA GPU for ordinary and recurrent seeds. CUDA availability
 in the main process does not select DREAMPlace's backend. CUDA seed caches are
-separate from the unchanged CPU caches; cache hits skip execution on both.
+separate from CPU caches. A hit requires the same ordered groups, member names,
+and grouping weight. The v5 cache recomputes older results on first use.
 The focused backend trial in `ml_data/dreamplace_cuda/20260909/results.md`
 retains every grouping, legalization, exact-proxy, and hierarchy-contract gate.
 CUDA improves IBM04's final proxy and preserves IBM10/12 exactly, but fresh

@@ -261,7 +261,7 @@ scripts/                  Comparison + benchmark-conversion utilities.
   allowed. See `SETUP.md`; do not rely on edits only in the ignored install tree.
 - **DREAMPlace backend selection is explicit.** Set the source constant
   `utils.constants.DREAMPLACE_GPU = True` for CUDA; the default `False` uses CPU even when the main process detects a GPU. CUDA cache
-  entries are separate; existing CPU cache keys remain unchanged. See
+  entries are separate. The v5 keys cover ordered grouping inputs. See
   `ml_data/dreamplace_cuda/20260909/` for the focused backend comparison.
   The requested normal-guard CUDA IBM sweep is AVG 1.1806, 17/17 VALID, zero
   overlaps, and all final audits passing in 980.93s placer time (55 fresh CUDA

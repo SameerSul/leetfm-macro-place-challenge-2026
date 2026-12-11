@@ -1,0 +1,67 @@
+name: Native placement verification
+on:
+  push:
+    branches: [codex/native-placement-benchmarks]
+    paths:
+      - '.github/workflows/placement-native-tests.yml'
+      - 'test/eda_io/test_native_exports.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      UV_PYTHON_INSTALL_DIR: /home/runner/viva-python
+      QT_QPA_PLATFORM: offscreen
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+      PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - name: Prepare CPU test environment
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1
+          uv python install 3.10.20 3.12.14
+          uv venv --python 3.12.14
+          uv pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install numpy==2.4.2 numba==0.65.1 scipy==1.17.0 matplotlib==3.10.8 \
+            tqdm==4.67.3 absl-py==2.4.0 pytest==9.0.2 pyside6==6.11.1 pyqtgraph==0.14.0 imageio imageio-ffmpeg
+          bash scripts/dreamplace/bootstrap.sh source
+      - uses: actions/download-artifact@v4
+        with:
+          name: vivaplace-runtime
+          path: ${{ runner.temp }}/runtime
+          run-id: 48662663842
+          github-token: ${{ github.token }}
+      - name: Verify runtime and run maintained tests
+        run: |
+          (cd "$RUNNER_TEMP/runtime" && sha256sum -c vivaplace-runtime.sha256)
+          tar -I zstd -xf "$RUNNER_TEMP/runtime/vivaplace-runtime.tar.zst"
+          bash scripts/dreamplace/bootstrap.sh preflight
+          mkdir -p results
+          .venv/bin/python -m pytest -v -rs --junitxml=results/native-tests.xml \
+            test/verification/ test/eda_io/ test/visualizer/
+          .venv/bin/python - <<'PY'
+          from xml.etree import ElementTree
+          suites = ElementTree.parse("results/native-tests.xml")
+          skipped = [case.get("name") for case in suites.iter("testcase") if case.find("skipped") is not None]
+          if skipped:
+              raise SystemExit(f"Native verification unexpectedly skipped {skipped}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-test-results
+          path: results/
+          retention-days: 7

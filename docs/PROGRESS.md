@@ -6,6 +6,39 @@ Target: beat RePlAce avg of 1.4578.
 > Only the first status entry is current production state; all later entries are
 > historical experiment records.
 >
+> **Status (2026-12-10 — native comparison on GitHub Actions)**
+>
+> All 372 ordinary placements and 24 bounded replay placements passed legality,
+> final hierarchy and independent audits. The six fixes matched baseline coordinates
+> and proxy on all 93 warm design comparisons. With the experimental compact
+> splitter, matched warm placements took 2.50% to 2.75% less time than the corrected
+> candidate across 31 designs. Cold IBM03 regressed from 1.014630914 to 1.038057089.
+> The production splitter remains Python. The clean runner already differed from the
+> historical suite means. All 176 maintained and native export tests passed.
+> See the [full comparison and raw measurements](NATIVE_PLACEMENT_BENCHMARK.md).
+>
+> **Status (2026-12-10 — seed reproducibility, EDA round trips, and CPU split replay)**
+>
+> The DREAMPlace cache now keys grouped seeds on the ordered membership of each
+> group. Concurrent solves use private working directories and publish finished
+> cache entries atomically. The Bookshelf bridge preserves distinct node names
+> through export, progress frames, and result import. Round trips of 3,567 hard
+> and soft macros across IBM10 and NVDLA stayed within 0.000750 µm of the input.
+> These checks used exported positions and a controlled solver.
+>
+> Each eligible final checkpoint evaluation now counts toward audit work. Fixed
+> standard cells retain their input DEF coordinates and reserve their footprints.
+> DEF export carries the inferred benchmark canvas through the LEF + Verilog path.
+> The combined verification, EDA, and visualizer suites passed 172 tests on macOS.
+> Two native integration tests require the pinned Linux DREAMPlace build. The
+> latest full placer scores predate these changes.
+>
+> Both compiled split variants reproduced all 76 captured partitions and cut
+> ratios from the IBM and NG45 suite. Group-local indexing lowered the highest
+> traced allocation from 4.73 to 1.08 MiB. It stays in the diagnostic, with
+> mixed warm timings across designs. The [split replay](HIERARCHY_SPLIT_REPLAY.md)
+> includes per-design results and the reproduction command.
+>
 > **Status (2026-09-12 — reproducible configured DREAMPlace build):**
 > The tracked runtime patch now captures the installed zero-filler area fixes,
 > optional-router construction guard, and RUDY logging. Explicit float/double

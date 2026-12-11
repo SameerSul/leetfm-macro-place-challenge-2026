@@ -118,6 +118,32 @@ def test_legacy_env_cannot_disable_dreamplace_cache_reads(tmp_path, monkeypatch,
     np.testing.assert_array_equal(soft, expected_soft)
 
 
+def test_grouped_cache_only_reuses_the_same_bookshelf_groups(tmp_path, monkeypatch):
+    groups = [["a", "b"], ["c", "d"]]
+    work_dir = tmp_path / "scratch" / tmp_path.name
+    work_dir.mkdir(parents=True)
+    key = _cache_key(tmp_path, 200, 1000, 4, False, False, group_sig=bridge._group_sig(groups, 4))
+    expected = np.arange(8, dtype=np.float64).reshape(4, 2)
+    _write_cache(work_dir, key, expected, np.empty((0, 2)))
+    monkeypatch.setattr(bridge, "is_available", lambda: True)
+    monkeypatch.setattr(bridge.const, "DREAMPLACE_GPU", False)
+
+    def stop_at_conversion(*args, **kwargs):
+        raise RuntimeError("cache miss")
+
+    monkeypatch.setattr(bridge, "convert", stop_at_conversion)
+    options = {"benchmark_dir": tmp_path, "scratch_root": work_dir.parent, "plc": object()}
+    np.testing.assert_array_equal(run_dreamplace(**options, cluster_groups=groups, group_weight=4), expected)
+    for changed_groups, weight in (
+        ([["a", "c"], ["b", "d"]], 4),
+        ([["b", "a"], ["c", "d"]], 4),
+        (groups[::-1], 4),
+        (groups, 8),
+    ):
+        with pytest.raises(RuntimeError, match="cache miss"):
+            run_dreamplace(**options, cluster_groups=changed_groups, group_weight=weight)
+
+
 def test_dreamplace_gpu_config_and_cache_are_separate(tmp_path):
     common = dict(
         benchmark_dir=tmp_path,
