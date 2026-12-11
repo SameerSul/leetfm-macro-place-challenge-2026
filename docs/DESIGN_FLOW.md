@@ -3,6 +3,10 @@
 This document describes the current production flow implemented by
 `src/placer/pipeline/macro_placer.py`.
 
+## Post-CTS timing experiment
+
+After standard-cell placement and clock-tree synthesis, a physical-flow caller can test gate resizing with the [paired timing command](POST_CTS_TIMING.md). It produces a selected OpenDB checkpoint and separate setup and hold reports for each constrained group.
+
 ## Current Mode
 
 `MacroPlacer.place()` minimizes exact proxy within the hierarchy pipeline.

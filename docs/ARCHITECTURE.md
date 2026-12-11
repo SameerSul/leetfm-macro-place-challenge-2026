@@ -1,5 +1,9 @@
 # VivaPlace v2 — Architecture
 
+## Downstream physical timing
+
+The standalone [post-CTS timing tool](POST_CTS_TIMING.md) accepts a clocked OpenDB checkpoint, ranks failing data paths, and reroutes candidate cell sizes against the original fixed macro geometry.
+
 ## Overview
 
 `MacroPlacer.place()` always routes through `_hierarchy_floorplan()` in

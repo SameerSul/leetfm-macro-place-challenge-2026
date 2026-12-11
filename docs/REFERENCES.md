@@ -347,6 +347,13 @@ related-work results are not confused with VivaPlace's measured results.
     guidance is an independent repository adaptation, not a PyTorch method or
     a claim that rectangular-route gradients are exact.
 
+32. **OpenROAD gate resizing and timing repair — post-CTS experimental flow.**
+    The OpenROAD Project, *Gate Resizer*, OpenROAD 26Q4-2853, 2026.
+    The [pinned upstream command reference](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/rsz/README.md)
+    describes electrical and timing repair. The [local timing experiment](POST_CTS_TIMING.md)
+    measures physical candidates on two fixed macro layouts. The failing-path
+    ranking, comparison controls and acceptance gates are local to this project.
+
 ## Project, Evaluator, Data, and Tool Links
 
 | Resource | Link | Use in this repository |
