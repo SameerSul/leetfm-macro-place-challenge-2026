@@ -29,6 +29,9 @@ The HeteroSTA 1.1-20251211 archive is pinned by upstream and checked against
 the configured archive's SHA-256 before compilation. CUDA headers are located
 explicitly under the toolchain's `targets/x86_64-linux/include`; no local
 header symlinks are required.
+Bootstrap also supplies that directory through `CMAKE_INCLUDE_PATH`: legacy
+FindCUDA clears its cached include override on the first configuration when
+the toolkit root changes, then needs this search path to rediscover the headers.
 Link-time dependency lookup uses the pinned PyTorch/CUDA libraries, preventing
 a host CUDA installation from supplying incompatible transitive libraries.
 The build selects the locked Make executable and disables unused optional
