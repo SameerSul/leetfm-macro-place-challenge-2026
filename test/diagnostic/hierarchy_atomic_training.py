@@ -9,7 +9,7 @@ from torch.nn import functional as F
 
 from hierarchy_atomic import AtomicObservation, AtomicTransition, Queries, query_boxes
 from hierarchy_generator import GeneratorObservation
-from hierarchy_gnn import HierarchyBatch, pack, propose
+from placer.learning.hierarchy_data import HierarchyBatch, pack, propose
 from run_hierarchy_gnn import gain_ranking_loss
 from utils import constants as const
 

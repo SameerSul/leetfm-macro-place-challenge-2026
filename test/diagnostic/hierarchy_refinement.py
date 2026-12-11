@@ -6,7 +6,7 @@ import torch
 from hierarchy_atomic import Queries, score_queries
 from hierarchy_geometry_mask import hard_geometry_mask, selection_geometry_mask
 from hierarchy_global import Proposal
-from hierarchy_gnn import Candidate
+from placer.learning.hierarchy_data import Candidate
 from utils import constants as const
 
 

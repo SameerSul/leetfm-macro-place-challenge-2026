@@ -10,7 +10,7 @@ import torch
 from torch.distributions import Categorical
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
 from hierarchy_rl import PlacementPolicy, Transition
 from hierarchy_rl_learners import (
     PPO,
@@ -21,7 +21,7 @@ from hierarchy_rl_learners import (
     make_replay,
     soft_value,
 )
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from test_hierarchy_gnn import fixture
 
 

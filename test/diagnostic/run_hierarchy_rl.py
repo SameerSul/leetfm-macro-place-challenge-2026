@@ -14,7 +14,12 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from hierarchy_gnn import ROOT
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+
+from placer.learning.hierarchy_data import ROOT
 from hierarchy_rl import PlacementEpisode, PlacementPolicy, reinforce_update, rollout
 from utils import constants as const
 
@@ -210,8 +215,8 @@ def run(inputs, checkpoint_path, out, train, held_out, device, resume_path=None)
         for p in (
             Path(__file__),
             Path(__file__).with_name("hierarchy_rl.py"),
-            Path(__file__).with_name("hierarchy_transformer.py"),
-            Path(__file__).with_name("hierarchy_gnn.py"),
+            ROOT / "src/placer/learning/hierarchy_transformer.py",
+            ROOT / "src/placer/learning/hierarchy_data.py",
             ROOT / "src/utils/constants.py",
         )
     }

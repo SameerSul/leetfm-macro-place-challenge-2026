@@ -16,7 +16,7 @@ import torch
 from hierarchy_atomic import AtomicEpisode, Queries, action_pool, query_boxes
 from hierarchy_atomic_training import mode_for, save_feedback
 from hierarchy_global import Proposal
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from run_hierarchy_atomic import install_fixture_loader, write_json
 from run_hierarchy_generator import sha
 from run_hierarchy_global import audit_hierarchy

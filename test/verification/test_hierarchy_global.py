@@ -9,7 +9,7 @@ import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
 from hierarchy_generator import GeneratedTransition, HierarchyGenerator, generator_ppo_update
 from hierarchy_global import (
     GlobalEpisode,
@@ -18,8 +18,8 @@ from hierarchy_global import (
     Proposal,
     complete_net_weights,
 )
-from hierarchy_gnn import Candidate, partition_keys
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_data import Candidate, partition_keys
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from placer.local_search.location_graph import (
     LocationAwareGraph,
     MacroLocationNode,

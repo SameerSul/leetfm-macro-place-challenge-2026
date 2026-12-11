@@ -1,5 +1,13 @@
 # VivaPlace: Hierarchy-Preserving Macro Placement
 
+The production pipeline now includes the retained graph transformer as a final
+exact-gated refinement pass. It ranks complete-unit moves, tests at most 16
+admitted candidates, and retains only the best legal hierarchy-preserving proxy
+gain. It uses one checkpoint for every design; that checkpoint was trained on
+12 IBM designs, so full-suite scores are retests. The
+[fresh full IBM round](ml_data/full_round/20261211/results.md) passes all 17 final
+scalar/legality/contract checks at mean proxy **1.2035622003**.
+
 Macro placement is one of the hardest combinatorial problems in chip design.
 A modern SoC netlist contains hundreds of hard macros (SRAMs, analog blocks,
 hardened IP) and thousands of standard-cell clusters connected by tens of
@@ -101,17 +109,18 @@ Rejected GPU overlap, graph-construction/affinity, and RUDY seed experiments are
 retired. The CPU split study and GPU soft-refinement replay remain offline;
 fresh replay inputs use `run_dreamplace_cuda_comparison.py --capture-final`.
 The [disjoint-hierarchy encoder experiment](docs/HIERARCHY_EXPERIMENTS.md)
-compares offline GNN, graph-transformer, MLP, and heuristic ranking of within-group
-relocations and swaps. `full` compares captured final outputs using design-level
+uses only the graph transformer to rank within-group relocations and swaps.
+GNN, MLP and standalone heuristic comparison arms have been removed. `full` compares captured final outputs using design-level
 cross-validation and independently verified single-move proxy scores.
 `replay --labels` reuses existing exact labels for that same comparison.
 The transformer batches attention inside size-bucketed hierarchy components
 with path-distance, direct connectivity, and relative-position biases.
-The 17-design transformer replay scores 1.20568491 from a 1.20592810 baseline;
+The archived 17-design transformer replay scores 1.20568491 from a 1.20592810 baseline;
 the fixed heuristic scores lower at 1.20567362. All 68 outputs pass legality,
 complete contracts, and fresh scalar scoring. Learned-control ordering changes
 on retraining; the [experiment report](docs/HIERARCHY_EXPERIMENTS.md) records
-that limitation. No model is integrated into production.
+that limitation. The retained binary transformer ranker is now connected to the final production
+refinement pass; the preceding comparison results remain historical.
 The separate [RL fine-tuning pilot](docs/HIERARCHY_EXPERIMENTS.md) trains the
 transformer through legal move sequences and exact-proxy rewards. It preserves
 hierarchy ownership and region margins, restores the best state, and verifies

@@ -20,7 +20,7 @@ from hierarchy_generator import (
     generate_rollout,
     generator_ppo_update,
 )
-from hierarchy_gnn import Candidate, ROOT
+from placer.learning.hierarchy_data import Candidate, ROOT
 from hierarchy_rl import PlacementEpisode, rollout
 from run_hierarchy_rl_trials import make_policy, train_arm
 from utils import constants as const
@@ -415,12 +415,12 @@ def run(args):
         for name in (
             "hierarchy_rl",
             "hierarchy_rl_learners",
-            "hierarchy_gnn",
-            "hierarchy_transformer",
             "run_hierarchy_rl",
             "run_hierarchy_rl_trials",
         )
     ]
+    paths.extend([ROOT / "src/placer/learning/hierarchy_data.py",
+                  ROOT / "src/placer/learning/hierarchy_transformer.py"])
     manifest = dict(
         argv=sys.argv,
         checkpoint=str(args.checkpoint),

@@ -2,13 +2,11 @@
 
 from dataclasses import dataclass, fields
 from pathlib import Path
-import sys
 
 import numpy as np
 import torch
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+ROOT = Path(__file__).resolve().parents[3]
 from utils import constants as const
 
 

@@ -10,9 +10,9 @@ import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
 from hierarchy_rl import PlacementEpisode, PlacementPolicy
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from run_hierarchy_rl_trials import (
     CONTEXT,
     ContextEpisode,
@@ -86,8 +86,10 @@ def test_cached_controls_require_the_same_parent_settings_and_native_cohort(tmp_
         source_sha256={
             "src/utils/constants.py": hashlib.sha256(data).hexdigest(),
             **{
-                f"test/diagnostic/{name}.py": "same"
-                for name in ("hierarchy_gnn", "hierarchy_transformer", "run_hierarchy_rl")
+                relative: "same"
+                for relative in ("src/placer/learning/hierarchy_data.py",
+                                 "src/placer/learning/hierarchy_transformer.py",
+                                 "test/diagnostic/run_hierarchy_rl.py")
             },
         },
     )

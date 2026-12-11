@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 from capture_hierarchy_training_designs import capture_sources
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from test.benchmarks import generate_benchmarks as generator
 
 

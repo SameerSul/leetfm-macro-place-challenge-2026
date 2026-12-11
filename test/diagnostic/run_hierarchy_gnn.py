@@ -16,8 +16,13 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from hierarchy_gnn import HierarchyBatch, ROOT, pack, propose
-from hierarchy_transformer import HierarchyTransformer
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+
+from placer.learning.hierarchy_data import HierarchyBatch, ROOT, pack, propose
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from utils import constants as const
 
 
@@ -147,8 +152,8 @@ def source_hashes():
         str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in (
             Path(__file__),
-            Path(__file__).with_name("hierarchy_gnn.py"),
-            Path(__file__).with_name("hierarchy_transformer.py"),
+            ROOT / "src/placer/learning/hierarchy_data.py",
+            ROOT / "src/placer/learning/hierarchy_transformer.py",
             ROOT / "src/utils/constants.py",
         )
     }

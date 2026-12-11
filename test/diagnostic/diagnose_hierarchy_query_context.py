@@ -13,7 +13,7 @@ import torch
 from torch import nn
 
 from hierarchy_atomic import load_atomic
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from run_hierarchy_atomic import (
     VALIDATION,
     evaluate,

@@ -16,7 +16,7 @@ import torch
 from hierarchy_atomic import AtomicEpisode, load_atomic
 from hierarchy_atomic_training import fit_feedback, restore_transition
 from hierarchy_cross_net import CrossNetEpisode, CrossNetPolicy, load_cross_net, routing_observation
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from run_hierarchy_atomic import (
     SMALL,
     TRAIN,
@@ -150,8 +150,6 @@ def run(args):
             "run_hierarchy_atomic.py",
             "hierarchy_generator.py",
             "hierarchy_global.py",
-            "hierarchy_gnn.py",
-            "hierarchy_transformer.py",
             "hierarchy_rl.py",
             "run_hierarchy_rl.py",
             "replay_cluster_tiles.py",
@@ -159,6 +157,8 @@ def run(args):
             "run_hierarchy_global.py",
         )
     ] + [ROOT / "src/utils/constants.py", ROOT / "test/verification/test_hierarchy_cross_net.py"]
+    sources.extend([ROOT / "src/placer/learning/hierarchy_data.py",
+                    ROOT / "src/placer/learning/hierarchy_transformer.py"])
     feedback_paths = sorted((args.parent / "feedback").glob("*.pt"))
     feedback_paths += sorted((args.parent / "fresh_feedback").glob("*.pt"))
     for seed in paths:

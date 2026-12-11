@@ -14,7 +14,7 @@ import torch
 
 from hierarchy_generator import generator_ppo_update
 from hierarchy_global import GlobalEpisode, GlobalGenerator, global_rollout
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from run_hierarchy_generator import sha
 from utils import constants as const
 
@@ -224,8 +224,8 @@ def run(args):
             "test/diagnostic/hierarchy_global.py",
             "test/diagnostic/run_hierarchy_global.py",
             "test/diagnostic/hierarchy_generator.py",
-            "test/diagnostic/hierarchy_gnn.py",
-            "test/diagnostic/hierarchy_transformer.py",
+            "src/placer/learning/hierarchy_data.py",
+            "src/placer/learning/hierarchy_transformer.py",
             "test/diagnostic/hierarchy_rl.py",
             "test/diagnostic/hierarchy_rl_learners.py",
             "test/diagnostic/run_hierarchy_rl.py",

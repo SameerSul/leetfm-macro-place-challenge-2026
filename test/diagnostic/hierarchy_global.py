@@ -16,9 +16,9 @@ from hierarchy_generator import (
     HierarchyGenerator,
     placement_observation,
 )
-from hierarchy_gnn import Candidate, mean_pool, partition_keys, sample_field
+from placer.learning.hierarchy_data import Candidate, mean_pool, partition_keys, sample_field
 from hierarchy_rl import api_candidate_legal
-from hierarchy_transformer import AttentionBucket, GraphAttentionBlock
+from placer.learning.hierarchy_transformer import AttentionBucket, GraphAttentionBlock
 from utils import constants as const
 
 

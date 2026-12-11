@@ -7,9 +7,9 @@ import json
 from pathlib import Path
 
 from run_hierarchy_rl import configure_scoring, configure_training
-from hierarchy_gnn import Candidate, HierarchyBatch, ROOT
+from placer.learning.hierarchy_data import Candidate, HierarchyBatch, ROOT
 from hierarchy_rl import PlacementEpisode
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from run_hierarchy_gnn import fit, metrics, verify_replay
 from utils import constants as const
 import numpy as np
@@ -333,8 +333,8 @@ def run(args):
                 Path(__file__),
                 Path(__file__).with_name("run_hierarchy_gnn.py"),
                 Path(__file__).with_name("hierarchy_rl.py"),
-                Path(__file__).with_name("hierarchy_gnn.py"),
-                Path(__file__).with_name("hierarchy_transformer.py"),
+                ROOT / "src/placer/learning/hierarchy_data.py",
+                ROOT / "src/placer/learning/hierarchy_transformer.py",
                 ROOT / "src/utils/constants.py",
             )
         },

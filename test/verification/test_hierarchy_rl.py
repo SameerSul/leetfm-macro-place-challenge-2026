@@ -13,8 +13,8 @@ from torch import nn
 from torch.distributions import Categorical
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
-from hierarchy_gnn import Candidate, partition_keys
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
+from placer.learning.hierarchy_data import Candidate, partition_keys
 from hierarchy_rl import (
     PlacementEpisode,
     PlacementPolicy,
@@ -24,7 +24,7 @@ from hierarchy_rl import (
     returns_to_go,
     rollout,
 )
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from run_hierarchy_rl import configure_scoring, restore_training, validate_split
 from test_hierarchy_gnn import fixture
 from utils import constants as const
@@ -383,7 +383,7 @@ import sys
 sys.path[:0] = [str(Path('test/diagnostic').resolve()), str(Path('test/verification').resolve())]
 from run_hierarchy_rl import configure_training
 from hierarchy_rl import PlacementPolicy, Transition, reinforce_update
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from test_hierarchy_gnn import fixture
 import torch
 configure_training()

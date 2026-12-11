@@ -17,7 +17,7 @@ from diagnose_hierarchy_atomic import ranking_metrics
 from hierarchy_atomic import AtomicEpisode, choose_queries
 from hierarchy_atomic_training import restore_transition
 from hierarchy_endpoint import EndpointPressure
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from hierarchy_rl import api_candidate_legal
 from placer.plc.placement import _ensure_pos_cache
 from placer.scoring.incremental import IncrementalScorer

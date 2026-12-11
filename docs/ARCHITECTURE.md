@@ -328,13 +328,33 @@ existing hierarchy and legality contracts. Extra hierarchy compactness does
 not justify a proxy increase. The required structure and constraints are
 described in the [hierarchy pipeline](#hierarchy-pipeline) below.
 
-## Offline hierarchy research
+## Transformer refinement and offline research
 
-Production imports no learned hierarchy model. The selected offline policies,
-encoder representation, replay commands, frozen splits, transfer gates and
-rejected trials are documented together in
-[Hierarchy experiments](HIERARCHY_EXPERIMENTS.md). Keep experiment results and
-pending research decisions there rather than duplicating them in this guide.
+The production pipeline runs `placer.learning.refinement.final_transformer_relief`
+after cluster-tile cleanup. Shared proposals and batch packing live in
+`src/placer/learning/hierarchy_data.py`; the graph transformer and move head live
+in `hierarchy_transformer.py` in the same package. Production imports no diagnostic
+runner. Only the transformer is supported; GNN/MLP and heuristic comparison arms
+are removed.
+
+One frozen schema-1 binary ranker is loaded from `HIER_TRANSFORMER_CHECKPOINT`
+for all designs. It ranks the existing region-bounded complete-unit relocations
+and swaps from one floor snapshot. The first 16 admitted candidates receive
+fresh exact scores; only the best gain above 1e-6 can commit. Fixed/bridge roles,
+explicit bundles, ownership, child/parent membership, all numeric contracts and
+float32 API legality remain protected. Scoring state restores the baseline on
+rejection or failure. Checkpoint hash, training names, candidate/exact counts,
+retained gain and stage timing are recorded in plateau telemetry. CPU inference
+preserves the placer's RNG state and does not require a new GPU configuration.
+This pass's private score transactions do not repair the global rollback cache.
+
+The retained checkpoint was trained on 12 IBM designs. Full-suite evaluation is
+a reused benchmark measurement, not a fresh held-out claim. The
+[full run record](../ml_data/full_round/20261211/results.md) verifies every final
+output and documents IBM13's pre-transformer contract failure and retained
+repair. Do not treat that input as a contract-passing baseline. Other offline
+policies, encoder fitting, replay protocols and rejected variants remain in
+[Hierarchy experiments](HIERARCHY_EXPERIMENTS.md).
 
 ## Flow
 
@@ -382,7 +402,8 @@ flowchart TD
     Z5 --> M[Final hard + rich-vector hierarchy audit + rollback checkpoint]
     M --> M1[Bounded free-soft density relief<br/>freeze hierarchy + verify float32 proxy gain]
     M1 --> M2[Bounded joint cluster-tile rearrangement<br/>same leaf/child + fresh float32 exact gain]
-    M2 --> N[Return macro centers]
+    M2 --> M3[Transformer ranks complete-unit moves<br/>16 exact scores + full contracts + best gain only]
+    M3 --> N[Return macro centers]
 ```
 
 ## Main Components
@@ -403,6 +424,7 @@ flowchart TD
 | `src/placer/local_search/relocation.py` | Hard and soft relocation used by region-locked relief and post-swap polish. |
 | `src/placer/local_search/subcluster_relocation.py` | Parent-bounded child relocation and sibling slot swaps. |
 | `src/placer/local_search/hierarchy_swaps.py` | Region-bounded hard-hard, hard-soft, soft-soft swap relief. |
+| `src/placer/learning/` | Transformer inference, shared proposals and bounded final exact-gated refinement. |
 | `src/placer/local_search/cluster_tile_rearrange.py` | Final directional tile attribution and bounded joint assignments within immutable leaf/child partitions. |
 | `src/placer/local_search/cluster_decompress.py` | Exact-gated decompression of hot hierarchy blobs. |
 | `src/placer/local_search/adjacent_cluster_transfer.py` | Transactional graph-adjacent swaps, relocations, ownership transfer, exact component gating, and post-transfer intra-leaf repair. |

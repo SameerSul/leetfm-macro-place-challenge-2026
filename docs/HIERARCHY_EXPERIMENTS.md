@@ -1,9 +1,22 @@
 # Hierarchy Experiments
 
-Offline research only: no learned model enters production. This report combines
-the reinforcement-learning and encoder experiment records. Historical results,
-checkpoint schemas, frozen splits and keep/drop decisions retain their original
-meaning. The production pipeline is described in [Architecture](ARCHITECTURE.md).
+Production integration (2026-12-11): the user authorized connecting the retained
+schema-1 binary transformer ranker to the production pipeline. Its shared code
+now lives under `src/placer/learning/`. The final pass compares at most 16
+admitted within-partition proposals from one snapshot and retains only the best
+fresh exact gain after full legality/protection/contract checks. Ownership never
+changes in this pass. See [Architecture](ARCHITECTURE.md).
+
+The fixed checkpoint is
+`ml_data/hierarchy_training_update/20261126/experiment/binary_control/models.pt`.
+Its 12 IBM training designs make a full IBM sweep a reused benchmark, not a new
+held-out study. No new fit or other archived policy is promoted by integration.
+The [fresh full pipeline benchmark](../ml_data/full_round/20261211/results.md)
+passes all 17 final literal/legality/contract audits at mean proxy 1.2035622003.
+The transformer improves 16 outputs; IBM13's incoming contract failure is
+explicitly recorded and repaired by its retained move. Earlier offline-only statements below describe
+their recorded experiment stage; their frozen data, gates and decisions remain
+historical.
 
 - [Reinforcement learning and iterative repair](#reinforcement-fine-tuning-of-the-hierarchy-graph-transformer)
 - [Encoder representation, supervised ranking and reproduction](#disjoint-hierarchy-encoder-experiment)
@@ -482,8 +495,8 @@ states, not a new RL algorithm or a sequence-planning improvement.
 `run_hierarchy_training_trials.py` records input/source hashes, teacher work,
 epoch losses, rankings, references and the keep/drop decision. Fitting permits
 multiple uniquely identified states per design while keeping all states of a
-validation design outside training. `train --encoder transformer` avoids
-retraining unrelated encoders. Rejected artifacts remain available for audit;
+validation design outside training. Training now always uses the transformer; the former `--encoder` option is
+removed. Rejected artifacts remain available for audit;
 no failed checkpoint replaces its parent and no trial changes production.
 The focused encoder/RL/trial/telemetry suite passes **54 tests in 18.89 seconds**.
 
@@ -6783,15 +6796,23 @@ parents, numeric gates, raw inputs and sealed final tests remain protected.
 
 ## Disjoint-hierarchy encoder experiment
 
+Current implementation: only the graph transformer is supported. GNN, MLP and
+standalone heuristic comparison arms and `--encoder` are removed. Historical
+comparisons below retain their original results. Shared `hierarchy_gnn.py`,
+`run_hierarchy_gnn.py` and `HIER_GNN_*` names remain for data/caller compatibility.
+Transformer parameter names, initialization order and checkpoint metadata remain
+compatible. A mixed historical checkpoint can supply its transformer weights;
+new fits save only those weights. Missing transformer weights are rejected.
+
 This user-requested research prototype tests learned ranking for relocations,
 small shifts, and swaps **within** an existing hierarchy group. Existing
 region margins define the available relocation space. The model does not
 infer hierarchy ownership or move macros between groups.
 
-`test/diagnostic/hierarchy_gnn.py` contains the proposal builder, shared move
-head, and GNN. `hierarchy_transformer.py` supplies the graph-transformer encoder;
-`run_hierarchy_gnn.py` collects exact labels and compares both encoders with an
-MLP and a deterministic heuristic. Production imports none of these modules.
+`src/placer/learning/hierarchy_data.py` contains the shared proposal builder, batch
+data and pooling helper. `hierarchy_transformer.py` supplies the transformer
+encoder and move head; `run_hierarchy_gnn.py` collects exact labels, fits the
+transformer and performs held-out replay. Production imports none of these modules.
 Settings are the `HIER_GNN_*` and `HIER_TRANSFORMER_*` source constants in
 `src/utils/constants.py`; no dependency or environment override is added.
 
@@ -6816,19 +6837,17 @@ summaries are proposal-time context, with no cross-component messages.
 They use the location graph's bounded-fanout adjacency; full physical-net
 effects remain authoritative in exact labels and acceptance gates.
 
-Two width-32 layers concatenate each node's embedding with its weighted
-neighbor mean, an independent adaptation of the aggregation idea in
-[reference 33](REFERENCES.md). Indexed reductions
-([reference 34](REFERENCES.md)) encode and pool all components in one forward
-pass, with no per-hierarchy model calls. There is no dense all-macro adjacency
-or padding. A move head pools the affected nodes together with their proposed
-displacements, normalized targets, and target heat. The final head also sees
-the component summary, operation type, proposal heuristic, and move size.
+The transformer encodes all components in batched attention blocks. Indexed
+reductions ([reference 34](REFERENCES.md)) pool the affected nodes together with
+their proposed displacements, normalized targets and target heat. The final move
+head also sees the component summary, operation type, proposal heuristic and
+move size. The removed GNN used weighted neighbor means; its results below are
+historical.
 
 ## Graph-transformer variant
 
-The user-requested variant replaces the mean-message encoder with two width-32,
-two-head attention blocks and keeps the existing move head. Pre-normalized
+The supported encoder uses two width-32, two-head attention blocks and the
+existing move head. Pre-normalized
 attention and feed-forward residuals use no dropout. Every macro can attend
 to every other macro in its existing leaf/child component, including macros
 beyond the two-hop GNN neighborhood. Attention never changes physical edges,
@@ -6938,8 +6957,7 @@ rtk uv run python test/diagnostic/run_hierarchy_gnn.py full \
 ```
 
 `full_results.json` reports paired mean proxy, improved-design counts, and
-legality/contract results for the held-out GNN, transformer, MLP, and heuristic. Each model
-can retain at most one exact-improving move from its 16-score prefix on each
+legality/contract results for the held-out transformer. It can retain at most one exact-improving move from its 16-score prefix on each
 snapshot. The replay rebuilds and checks the feature tensors, verifies capture
 and final-placement hashes, then independently checks the winning coordinates
 with a fresh scalar evaluator whose cost methods are unpatched. On this
@@ -6970,8 +6988,7 @@ It records hashes of the reused `.pt` files and checks capture/final-coordinate
 hashes and bitwise feature reconstruction before committing outputs. Source
 hashes from the original label collection remain in the datasets; new model
 sources and settings are recorded separately. Each new checkpoint contains
-`gnn`, `mlp`, and `transformer` states. Old GNN/MLP datasets and checkpoints retain
-their existing tensor shapes.
+only a `transformer` state. Archived checkpoints remain unchanged.
 
 Capture files named `*_final.pkl` come from the existing density-relief capture
 hook, before final tile search. Collection reads these local pickle captures;
@@ -6994,7 +7011,7 @@ no improvement. `HIER_GNN_RANK_WEIGHT` and `HIER_GNN_RANK_ANCHORS=16` control
 this offline objective. The default weight remains **0.0** after the matched
 five-design trial below; experiments assign weight **1.0** to enable ranking.
 The anchor count bounds training pairs and does not truncate proposal sources
-or change the separate exact-score allowance. All three encoders use the same
+or change the separate exact-score allowance. The transformer uses this
 objective. No held-out gain enters fitting or anchor selection.
 
 `train --warm-start path/to/models.pt` fine-tunes existing encoder weights with
@@ -7007,16 +7024,14 @@ workspace. This does not establish cross-platform or full-run repeatability.
 Source/capture hashes accompany the labels; model output records the training
 designs and source hashes.
 
-`results.json` compares the GNN, transformer, same-input MLP with message layers
-removed, and deterministic field/connectivity heuristic on identical candidate
-pools. At a fixed allowance of 16 eligible exact scores per snapshot it reports
+`results.json` reports the transformer on the unchanged candidate pools. At a fixed allowance of 16 eligible exact scores per snapshot it reports
 improvement recall, the best available single-move gain, and regret against the
 full-pool oracle. Failed gates consume no exact-score quota. CUDA timing uses
 synchronization; the median forward timing excludes packing, transfer, gates,
 and exact scoring. Proposal and feature construction time is recorded
 separately. These timings are not end-to-end placement speedups.
 
-Before any production proposal, require held-out gains over both baselines,
+Before any production proposal, require held-out gains over the frozen controls,
 then paired closed-loop tests on more than one design, independent scalar
 validation, complete contracts, and an ordinary-guard sweep. The old ranker's
 held-out losses and feature-leakage failure are recorded in `PROGRESS.md` and

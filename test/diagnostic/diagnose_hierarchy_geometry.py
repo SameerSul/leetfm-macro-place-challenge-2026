@@ -12,7 +12,7 @@ from torch import nn
 from torch.distributions import Normal
 
 from hierarchy_global import GlobalEpisode, GlobalGenerator, global_rollout
-from hierarchy_gnn import Candidate
+from placer.learning.hierarchy_data import Candidate
 from diagnose_hierarchy_global import write
 from utils import constants as const
 

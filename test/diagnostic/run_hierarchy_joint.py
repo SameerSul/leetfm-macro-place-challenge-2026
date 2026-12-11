@@ -21,7 +21,7 @@ from hierarchy_atomic import (
     refine_destinations,
     score_queries,
 )
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from hierarchy_joint import joint_proposals
 from run_hierarchy_atomic import install_fixture_loader, write_json
 from run_hierarchy_generator import sha

@@ -11,7 +11,7 @@ RELOC_PROPOSE_LOG = False
 HIER_PLATEAU_TRACE_PATH = "ml_data/plateau_telemetry/plateau_telemetry.jsonl"
 HIER_PLATEAU_TRACE_RUN = ""
 
-# Offline hierarchy transformer and shared proposal settings; never read by production.
+# Shared transformer/proposal settings; training-only names retain their HIER_GNN prefix.
 HIER_GNN_WIDTH = 32
 HIER_GNN_COLD_TARGETS = 2
 HIER_GNN_SWAP_NEIGHBORS = 4
@@ -26,6 +26,8 @@ HIER_TRANSFORMER_HEADS = 2
 HIER_TRANSFORMER_EXACT_HOPS = 8
 HIER_TRANSFORMER_HOP_BUCKETS = 20
 HIER_TRANSFORMER_PAIR_LIMIT = 2_000_000
+HIER_TRANSFORMER_CHECKPOINT = "ml_data/hierarchy_training_update/20261126/experiment/binary_control/models.pt"
+HIER_TRANSFORMER_EXACT_K = 16
 HIER_RL_ACTIONS = 16
 HIER_RL_STEPS = 4
 HIER_RL_EPISODES = 20
@@ -734,4 +736,5 @@ HIER_PASS_BUDGETS = {
     "medium_soft_continuation": {"exact": 2048, "candidates": 0},
     "region_swaps_additive": {"exact": 0, "candidates": 1},
     "final_audit": {"exact": 2, "candidates": 0},
+    "final_transformer_refinement": {"exact": HIER_TRANSFORMER_EXACT_K, "candidates": 0},
 }

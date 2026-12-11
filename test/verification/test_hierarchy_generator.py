@@ -9,7 +9,7 @@ import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
 from hierarchy_generator import (
     GeneratedTransition,
     GeneratorEpisode,
@@ -18,7 +18,7 @@ from hierarchy_generator import (
     load_generator,
     placement_observation,
 )
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from run_hierarchy_generator import promotion_gates
 from test_hierarchy_gnn import fixture
 from test_hierarchy_rl import constraint_episode
@@ -196,7 +196,8 @@ def test_continuous_ppo_keeps_latent_actions_when_projection_changes_coordinates
 
 
 def test_observation_never_invokes_the_handwritten_proposer(monkeypatch):
-    import hierarchy_gnn, hierarchy_rl
+    from placer.learning import hierarchy_data
+    import hierarchy_rl
     from placer.local_search import cluster_tile_rearrange as tile
     from placer.scoring import incremental
 
@@ -206,7 +207,7 @@ def test_observation_never_invokes_the_handwritten_proposer(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("position catalogs are forbidden here")
 
-    monkeypatch.setattr(hierarchy_gnn, "propose", forbidden)
+    monkeypatch.setattr(hierarchy_data, "propose", forbidden)
     monkeypatch.setattr(hierarchy_rl, "propose", forbidden)
     monkeypatch.setattr(incremental, "IncrementalScorer", lambda *args: None)
     monkeypatch.setattr(tile, "_tail_view", lambda scorer: dict(field=field))

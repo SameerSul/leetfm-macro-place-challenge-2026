@@ -16,7 +16,7 @@ import torch
 
 from hierarchy_atomic import AtomicEpisode, Queries, load_atomic, score_queries
 from hierarchy_atomic_training import restore_transition, save_feedback
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from hierarchy_rl import api_candidate_legal
 from macro_place.objective import compute_proxy_cost
 from macro_place.utils import validate_placement

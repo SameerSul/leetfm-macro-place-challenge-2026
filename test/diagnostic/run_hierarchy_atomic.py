@@ -20,7 +20,7 @@ from hierarchy_atomic_training import (
     restore_transition,
     save_feedback,
 )
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from run_hierarchy_generator import sha
 from run_hierarchy_global import audit_hierarchy
 from utils import constants as const
@@ -206,8 +206,8 @@ def run(args):
             "test/diagnostic/capture_hierarchy_training_designs.py",
             "test/diagnostic/hierarchy_generator.py",
             "test/diagnostic/hierarchy_global.py",
-            "test/diagnostic/hierarchy_gnn.py",
-            "test/diagnostic/hierarchy_transformer.py",
+            "src/placer/learning/hierarchy_data.py",
+            "src/placer/learning/hierarchy_transformer.py",
             "test/diagnostic/hierarchy_rl.py",
             "test/diagnostic/run_hierarchy_rl.py",
             "test/diagnostic/replay_cluster_tiles.py",

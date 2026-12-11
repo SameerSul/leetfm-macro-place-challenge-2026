@@ -213,25 +213,24 @@ def test_production_source_no_longer_reads_default_on_env_gates():
         assert f"'{name}'" not in source
 
 
-def test_learned_ranker_hooks_are_absent_from_production_source():
+def test_production_transformer_does_not_import_offline_research():
     paths = list((ROOT / "src").rglob("*.py"))
     source = "\n".join(path.read_text(encoding="utf-8") for path in paths)
     for hook in (
         "gnn_ranker",
         "gnn_trace",
-        "hierarchy_gnn",
-        "hierarchy_transformer",
         "hierarchy_rl",
         "HierarchyRanker",
-        "HierarchyTransformer",
     ):
         assert hook not in source
-    # Offline settings may be declared centrally; production consumers cannot read them.
+    assert "from placer.learning.refinement import final_transformer_relief" in source
+    assert "test.diagnostic" not in source
+    # Only the promoted transformer modules consume shared encoder settings.
     consumers = "\n".join(
-        path.read_text(encoding="utf-8") for path in paths if path != ROOT / "src/utils/constants.py"
+        path.read_text(encoding="utf-8") for path in paths
+        if path != ROOT / "src/utils/constants.py" and "learning" not in path.parts
     )
     assert "HIER_GNN_" not in consumers
-    assert "HIER_TRANSFORMER_" not in consumers
     assert "HIER_RL_" not in consumers
 
 

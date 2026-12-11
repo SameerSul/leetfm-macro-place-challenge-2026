@@ -13,8 +13,8 @@ from torch.nn import functional as F
 
 from hierarchy_generator import placement_observation
 from hierarchy_global import GlobalEpisode, Proposal, complete_net_weights
-from hierarchy_gnn import Candidate, mean_pool
-from hierarchy_transformer import AttentionBucket, GraphAttentionBlock, HierarchyTransformer
+from placer.learning.hierarchy_data import Candidate, mean_pool
+from placer.learning.hierarchy_transformer import AttentionBucket, GraphAttentionBlock, HierarchyTransformer
 from utils import constants as const
 
 

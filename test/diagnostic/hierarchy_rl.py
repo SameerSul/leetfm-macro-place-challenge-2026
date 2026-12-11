@@ -8,8 +8,8 @@ import torch
 from torch import nn
 from torch.distributions import Categorical
 
-from hierarchy_gnn import HierarchyBatch, pack, partition_keys, propose
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_data import HierarchyBatch, pack, partition_keys, propose
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from placer.shared.geometry import hard_api_legal
 from utils import constants as const
 

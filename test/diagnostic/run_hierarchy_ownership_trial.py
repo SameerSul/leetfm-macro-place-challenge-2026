@@ -17,7 +17,7 @@ import numpy as np
 
 from hierarchy_atomic import load_atomic
 from hierarchy_atomic_training import fit_feedback
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from run_hierarchy_atomic import (
     VALIDATION,
     evaluate,

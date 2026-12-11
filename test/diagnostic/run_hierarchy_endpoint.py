@@ -19,7 +19,7 @@ import torch
 
 from hierarchy_endpoint_replay import EndpointEpisode, load_endpoint_policy, refined_rollout
 import hierarchy_endpoint_replay as endpoint_replay
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from hierarchy_refinement_stream import refined_streamed_rollout
 from hierarchy_endpoint_batched import BatchedEndpointPressure
 from macro_place.objective import compute_proxy_cost

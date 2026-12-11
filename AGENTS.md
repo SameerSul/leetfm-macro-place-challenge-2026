@@ -18,6 +18,16 @@ pass. Terminal envelope isolation and its dependent polishes are removed.
 
 Current behavior and validation:
 
+- User-authorized production transformer integration (2026-12-11) adds one
+  final learned pass after cluster tiles. Shared data/encoder code lives under
+  `src/placer/learning/`, never imported from diagnostics. One retained schema-1
+  binary checkpoint ranks complete-unit in-region moves across every design;
+  at most 16 admitted candidates receive fresh exact scores and only the best
+  legal complete-contract gain above 1e-6 commits. Ownership stays immutable.
+  The checkpoint has 12 IBM training designs; benchmark sweeps are retests.
+  Record checkpoint hash/training names and retained work. Other research
+  checkpoints remain offline; this authorizes no new fitting or relaxed gates.
+
 - Keep grouped DREAMPlace, cluster-consecutive legalization, confidence-based
   leaf safeguards, and complete final active/child/parent hierarchy audits.
   The legalizer reserves every fixed obstacle before placing movable macros,
@@ -73,11 +83,14 @@ Current behavior and validation:
   construction/affinity kernels, graph-corridor region bias, and RUDY seed wrappers
   are removed. Retain the promising CPU split diagnostic and exact-gated GPU
   soft-refinement replay; neither is a production promotion.
-- The user-requested disjoint-hierarchy encoder prototype is offline in
-  `test/diagnostic/hierarchy_gnn.py`, `hierarchy_transformer.py`, and
-  `run_hierarchy_gnn.py`. GNN, graph-transformer, and MLP controls rank
+- The shared transformer/proposal code lives in `src/placer/learning/`;
+  `test/diagnostic/run_hierarchy_gnn.py` remains the offline fitting/replay runner.
+  Only the graph transformer ranks
   within-leaf/child relocations and swaps using existing region margins;
-  ownership and production flow stay fixed. See
+  ownership stays fixed. GNN/MLP encoders and the encoder
+  selector are removed; shared proposal/encoder modules are now production
+  code under `src/placer/learning/`. Existing constants and tensor schemas
+  preserve checkpoint/data compatibility. See
   `docs/HIERARCHY_EXPERIMENTS.md` for holdouts, gates, and current limitations.
   Transformer attention uses size buckets inside each component; cached topology
   stays immutable, and existing exact labels can be reused with `replay --labels`.

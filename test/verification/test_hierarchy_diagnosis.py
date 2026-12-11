@@ -13,7 +13,7 @@ from torch import nn
 from torch.distributions import Normal, kl_divergence
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
 from diagnose_hierarchy_global import (
     component_update,
     gaussian_kl,
@@ -24,7 +24,7 @@ from diagnose_hierarchy_global import (
 from diagnose_hierarchy_geometry import TemplatesEpisode
 from hierarchy_generator import GeneratedTransition, generator_ppo_update
 from hierarchy_global import GlobalEpisode, Proposal, complete_net_weights
-from hierarchy_gnn import Candidate
+from placer.learning.hierarchy_data import Candidate
 from test_hierarchy_global import global_environment, global_observation
 
 

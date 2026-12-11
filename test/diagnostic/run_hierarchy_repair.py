@@ -13,7 +13,7 @@ import torch
 
 from hierarchy_atomic import load_atomic
 from hierarchy_atomic_training import fit_feedback, restore_transition
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from run_hierarchy_atomic import (
     VALIDATION,
     evaluate,
@@ -74,8 +74,6 @@ def run(args):
             "diagnose_hierarchy_atomic.py",
             "hierarchy_atomic.py",
             "hierarchy_atomic_training.py",
-            "hierarchy_transformer.py",
-            "hierarchy_gnn.py",
             "run_hierarchy_gnn.py",
             "hierarchy_generator.py",
             "hierarchy_global.py",
@@ -87,6 +85,8 @@ def run(args):
             "replay_cluster_tiles.py",
         )
     ] + [ROOT / "src/utils/constants.py", (args.designs / "manifest.json").resolve()]
+    sources.extend([ROOT / "src/placer/learning/hierarchy_data.py",
+                    ROOT / "src/placer/learning/hierarchy_transformer.py"])
     args.out.mkdir(parents=True)
     hashes = {str(p): sha(p) for p in [*sources, *parents.values()]}
     for path in sources:

@@ -1,5 +1,40 @@
 # Iteration Progress Log
 
+> **Status (2026-12-11 — production transformer integration; full IBM round verified):**
+> The user authorized connecting the retained schema-1 binary transformer ranker
+> after final cluster-tile cleanup. Shared encoder/proposal code now lives under
+> `src/placer/learning/`; production imports no diagnostic runner. One frozen
+> checkpoint ranks complete-unit in-region moves for every design. At most 16
+> admitted candidates receive fresh exact scores; only the best gain above
+> 1e-6 that passes full legality and original hierarchy contracts commits.
+> Ownership, fixed/bridge roles, rigid bundles and ancestor membership stay fixed.
+>
+> **17/17 final outputs pass independent literal scoring, legality and complete
+> contracts**, with mean proxy **1.2035622003**. Total placer API time is
+> **1103.86s (18.40 min)**, including
+> **51.04s** in the transformer stage. It improves **16/17**
+> outputs and leaves IBM01 unchanged. The stage uses **263** candidate
+> exact scores across the suite. Incoming mean proxy is 1.2039366510;
+> it includes an invalid IBM13 incoming state and is not a separate validated
+> production control. Across the 16 contract-passing inputs, mean stage reduction
+> is **0.0003568756**. IBM13's incoming hard quality
+> exceeds the unchanged limit (1.0347401834 > 1.0067990641); its retained move
+> repairs quality to 0.9765955727 while improving proxy. Final contract checks
+> pass without relaxing any limit. Do not hide the incoming failure or claim
+> that the earlier final-audit logic or global rollback cache is repaired.
+>
+> **641 verification + 32 native IO/visualizer tests pass**, with one optional
+> GUI suite skipped. Research and native suites use separate processes because
+> pinned Torch 2.4 CUDA smoothing cannot inherit strict training determinism.
+> The official runtime is Python 3.10.20 / PyTorch 2.4.1+cu121 / NumPy 1.26.4 /
+> Numba 0.63.1; the failed NumPy 2 scalar smoke remains archived. All 236 source
+> files and the checkpoint match their frozen snapshots. Ordinary guards and a
+> new CPU DREAMPlace cache are retained. The model has 12 IBM training designs;
+> this is a retest, not fresh held-out evidence, and no end-to-end speedup is
+> claimed. No new fitting or other archived policy promotion occurs. See the
+> [full run record](../ml_data/full_round/20261211/results.md) for per-design
+> scores, exact commands, input/checkpoint hashes, timings and audit evidence.
+
 Offline continuation: the 2,560-draw anchor replay passes 2,256 hashes. The
 16-anchor cap omits 1,151 / 1,844 positive source draws; distinct-source
 allocation recovers only 34 / 99. The next matched trial changes the existing

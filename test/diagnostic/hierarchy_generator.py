@@ -10,10 +10,10 @@ import torch
 from torch import nn
 from torch.distributions import Categorical, Normal
 
-from hierarchy_gnn import Candidate, HierarchyBatch, mean_pool, pack, sample_field
+from placer.learning.hierarchy_data import Candidate, HierarchyBatch, mean_pool, pack, sample_field
 from hierarchy_rl import PlacementEpisode, PlacementPolicy
 from hierarchy_rl_learners import clipped_policy_loss, episode_context, generalized_advantage
-from hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from utils import constants as const
 
 

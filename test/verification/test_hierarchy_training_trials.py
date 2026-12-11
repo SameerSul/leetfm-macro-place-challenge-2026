@@ -8,9 +8,9 @@ import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
-from hierarchy_transformer import HierarchyTransformer
-from hierarchy_gnn import Candidate
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
+from placer.learning.hierarchy_transformer import HierarchyTransformer
+from placer.learning.hierarchy_data import Candidate
 from hierarchy_rl import select_menu
 from run_hierarchy_training_trials import gate_results, original_menu, subset_candidates
 from test_hierarchy_gnn import fixture

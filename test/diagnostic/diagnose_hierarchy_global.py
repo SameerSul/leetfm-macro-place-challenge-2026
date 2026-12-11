@@ -13,7 +13,7 @@ import torch
 
 from hierarchy_generator import GeneratedTransition, GeneratorObservation, generator_ppo_update
 from hierarchy_global import GlobalEpisode, GlobalGenerator, GlobalObservation, global_rollout
-from hierarchy_gnn import HierarchyBatch
+from placer.learning.hierarchy_data import HierarchyBatch
 from hierarchy_rl_learners import clipped_policy_loss, generalized_advantage
 from utils import constants as const
 

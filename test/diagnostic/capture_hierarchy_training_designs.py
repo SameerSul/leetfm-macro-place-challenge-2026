@@ -11,7 +11,7 @@ import time
 
 import numpy as np
 
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from macro_place.evaluate import NG45_BENCHMARKS
 from macro_place.loader import load_benchmark
 from macro_place.objective import compute_proxy_cost

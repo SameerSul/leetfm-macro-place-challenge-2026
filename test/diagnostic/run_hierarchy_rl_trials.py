@@ -22,7 +22,7 @@ from torch import nn
 from torch.distributions import Categorical
 from torch.nn import functional as F
 
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from hierarchy_rl import PlacementEpisode, PlacementPolicy, reinforce_update, rollout
 from hierarchy_rl_learners import PPO, SAC, make_replay
 from run_hierarchy_training_trials import gate_results
@@ -126,10 +126,11 @@ def read_controls(path, manifest):
     ):
         if donor[key] != manifest[key]:
             raise ValueError(f"cached REINFORCE controls differ in {key}")
-    for name in ("hierarchy_gnn", "hierarchy_transformer", "run_hierarchy_rl"):
-        relative = f"test/diagnostic/{name}.py"
-        if donor["source_sha256"][relative] != manifest["source_sha256"][relative]:
-            raise ValueError(f"cached controls use different {name} code")
+    for relative in ("src/placer/learning/hierarchy_data.py",
+                     "src/placer/learning/hierarchy_transformer.py",
+                     "test/diagnostic/run_hierarchy_rl.py"):
+        if donor["source_sha256"].get(relative) != manifest["source_sha256"][relative]:
+            raise ValueError(f"cached controls use different {relative} code")
     settings = path / "source_snapshot/src/utils/constants.py"
     if (
         hashlib.sha256(settings.read_bytes()).hexdigest()
@@ -315,14 +316,14 @@ def run(args):
         Path(__file__).with_name(name + ".py")
         for name in (
             "hierarchy_rl",
-            "hierarchy_transformer",
-            "hierarchy_gnn",
             "run_hierarchy_rl",
             "run_hierarchy_gnn",
             "run_hierarchy_training_trials",
             "hierarchy_rl_learners",
         )
     ]
+    paths.extend([ROOT / "src/placer/learning/hierarchy_data.py",
+                  ROOT / "src/placer/learning/hierarchy_transformer.py"])
     manifest = dict(
         stage=args.stage,
         argv=sys.argv,

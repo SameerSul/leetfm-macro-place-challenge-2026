@@ -13,7 +13,7 @@ import numpy as np
 import torch
 
 from hierarchy_atomic import AtomicEpisode, atomic_rollout, load_atomic
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from hierarchy_stream import streamed_rollout
 from run_hierarchy_atomic import install_fixture_loader, write_json
 from run_hierarchy_generator import sha

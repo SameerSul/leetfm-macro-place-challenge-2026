@@ -13,7 +13,7 @@ from torch.nn import functional as F
 
 from diagnose_hierarchy_atomic import ranking_metrics, summarize
 from hierarchy_atomic import choose_queries, load_atomic
-from hierarchy_gnn import ROOT
+from placer.learning.hierarchy_data import ROOT
 from run_hierarchy_generator import sha
 from run_hierarchy_repair import training_feedback
 from utils import constants as const

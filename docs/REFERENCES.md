@@ -347,31 +347,31 @@ related-work results are not confused with VivaPlace's measured results.
     guidance is an independent repository adaptation, not a PyTorch method or
     a claim that rectangular-route gradients are exact.
 
-32. **Disjoint graph batching — research-only GNN prototype.** PyTorch
+32. **Disjoint graph batching — offline transformer research.** PyTorch
     Geometric contributors, “Advanced Mini-Batching,” PyG 2.9 online
     documentation, accessed 2026-11-25; no paginated venue or DOI.
     [Official documentation](https://pytorch-geometric.readthedocs.io/en/latest/advanced/batching.html).
-    The [hierarchy GNN experiment](HIERARCHY_EXPERIMENTS.md) independently
+    The [hierarchy transformer experiment](HIERARCHY_EXPERIMENTS.md) independently
     uses the disjoint-union batching pattern with plain PyTorch tensors.
     It does not add a PyG dependency or change the canonical hierarchy graph.
 
-33. **GraphSAGE mean aggregation — research-only, independently adapted.**
+33. **GraphSAGE mean aggregation — removed GNN variant, historical reference.**
     William L. Hamilton, Rex Ying, and Jure Leskovec, “Inductive Representation
     Learning on Large Graphs,” *Advances in Neural Information Processing
     Systems* 30, 2017, pp. 1024–1034.
     [Publisher record](https://papers.nips.cc/paper_files/paper/2017/hash/5dd9db5e033da9c6fb5ba83c7a7ebea9-Abstract.html).
-    The [hierarchy GNN experiment](HIERARCHY_EXPERIMENTS.md) concatenates
-    each node's embedding with its weighted neighbor mean. It uses all cached
+    The archived [hierarchy GNN experiment](HIERARCHY_EXPERIMENTS.md) concatenated
+    each node's embedding with its weighted neighbor mean. It used all cached
     internal neighbors and supervised exact-improvement labels, rather than
     reproducing the paper's neighbor sampler or unsupervised training.
     No results from the paper are VivaPlace measurements or forecasts.
 
-34. **PyTorch indexed aggregation — research-only GNN prototype.** PyTorch
+34. **PyTorch indexed aggregation — offline transformer research.** PyTorch
     contributors, “torch.Tensor.index_add_,” PyTorch 2.9 online documentation,
     accessed 2026-11-25; no paginated venue or DOI.
     [Official API](https://docs.pytorch.org/docs/2.9/generated/torch.Tensor.index_add_.html).
-    The [prototype](HIERARCHY_EXPERIMENTS.md) uses indexed sums for message
-    aggregation and graph/candidate pooling. CUDA reductions may differ in
+    The [prototype](HIERARCHY_EXPERIMENTS.md) uses indexed sums for component
+    and candidate pooling. CUDA reductions may differ in
     floating-point accumulation order; equivalence tests use tolerances.
 
 35. **Graphormer structural attention — research-only, independently adapted.**

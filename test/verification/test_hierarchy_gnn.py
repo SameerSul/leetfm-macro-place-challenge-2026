@@ -13,9 +13,9 @@ import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "test/diagnostic"))
-from hierarchy_gnn import Candidate, HierarchyBatch, pack, propose
-from hierarchy_transformer import HierarchyTransformer, _hop_distances, attention_buckets
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic")]
+from placer.learning.hierarchy_data import Candidate, HierarchyBatch, pack, propose
+from placer.learning.hierarchy_transformer import HierarchyTransformer, _hop_distances, attention_buckets
 import run_hierarchy_gnn as runner
 from run_hierarchy_gnn import fit, gain_ranking_loss, metrics, read_snapshot, snapshot_positions
 from utils import constants as const

@@ -1,4 +1,4 @@
-"""Offline graph-aware attention inside immutable hierarchy components."""
+"""Graph-aware attention inside immutable hierarchy components."""
 
 from dataclasses import dataclass
 
@@ -8,7 +8,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from hierarchy_gnn import mean_pool
+from .hierarchy_data import mean_pool
 from utils import constants as const
 
 

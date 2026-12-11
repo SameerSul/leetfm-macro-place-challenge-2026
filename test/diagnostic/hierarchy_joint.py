@@ -3,7 +3,7 @@
 import numpy as np
 
 from hierarchy_global import Proposal
-from hierarchy_gnn import Candidate
+from placer.learning.hierarchy_data import Candidate
 from utils import constants as const
 
 

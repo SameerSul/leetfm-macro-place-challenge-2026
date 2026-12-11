@@ -1328,7 +1328,32 @@ def run_post_coldspot_finalize(
     )
     if consume_final_audit_exact is not None:
         consume_final_audit_exact(exact=tile_stats["full_exact_scored"])
-    if tile_stats["accepts"]:
+    from placer.learning.refinement import final_transformer_relief
+
+    transformer_t0 = time.monotonic()
+    legal, s_pos, transformer_before, full_proxy, transformer_stats = final_transformer_relief(
+        legal, s_pos, benchmark, plc, hierarchy,
+        lambda hard, soft: (hierarchy_quality_metric_fn(hard, clusters) <= audit_limit
+                            and _vector_contract(hard, soft)),
+        hard_region=region, soft_region=soft_region,
+    )
+    _record_plateau(
+        "final_transformer_refinement", transformer_before, full_proxy,
+        transformer_stats["accepts"], time.monotonic() - transformer_t0,
+        candidates=transformer_stats["candidates"], scored=transformer_stats["scored"],
+        hierarchy_rejects=transformer_stats["hierarchy_rejects"],
+        full_exact_scored=transformer_stats["full_exact_scored"],
+        checkpoint_sha256=transformer_stats["checkpoint_sha256"],
+        checkpoint_train=transformer_stats["checkpoint_train"],
+        retained_indices=transformer_stats["retained_indices"],
+        retained_before=transformer_stats["retained_before"],
+        retained_after=transformer_stats["retained_after"],
+        exact_quota_limit=const.HIER_TRANSFORMER_EXACT_K,
+    )
+    _log(f"  [hier] transformer: {transformer_stats['accepts']} accepts, "
+         f"scored={transformer_stats['scored']}, "
+         f"proxy {transformer_before:.7f}->{full_proxy:.7f}")
+    if tile_stats["accepts"] or transformer_stats["accepts"]:
         final_quality = hierarchy_quality_metric_fn(legal, clusters)
         final_vector = _placement_hierarchy_vector(legal, s_pos)
         final_subcluster_vector = _placement_subcluster_hierarchy_vector(legal, s_pos)
