@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -76,6 +77,24 @@ def _sanitize(name: str) -> str:
     return "".join(out)
 
 
+def _bookshelf_names(plc: PlacementCost) -> dict[str, str]:
+    """Assign unique node names in the original Bookshelf export order."""
+    names = {}
+    used = set()
+    for indices in (plc.hard_macro_indices, plc.soft_macro_indices, plc.port_indices):
+        for idx in indices:
+            raw = plc.modules_w_pins[idx].get_name()
+            base = _sanitize(raw)
+            name = base
+            suffix = 1
+            while name in used:
+                name = f"{base}_{suffix}"
+                suffix += 1
+            names[raw] = name
+            used.add(name)
+    return names
+
+
 def extract_bookshelf_data(
     plc: PlacementCost,
     soft_macros_movable: bool = False,
@@ -84,6 +103,8 @@ def extract_bookshelf_data(
     cluster_groups: "Optional[List[List[str]]]" = None,
     group_weight: int = 0,
     temporary_fixed_positions: "Optional[Mapping[str, Tuple[float, float]]]" = None,
+    *,
+    node_names: Optional[dict[str, str]] = None,
 ) -> Tuple[List[BookshelfNode], List[BookshelfNet], float, float, int]:
     """Extract scaled Bookshelf data from a parsed TILOS placement.
 
@@ -98,18 +119,11 @@ def extract_bookshelf_data(
     temporary_fixed_positions = dict(temporary_fixed_positions or {})
 
     nodes: List[BookshelfNode] = []
-    name_seen = {}  # sanitized_name -> sanitized_name (deduped)
+    tilos_to_bookshelf = _bookshelf_names(plc) if node_names is None else node_names
 
     def add_node(raw_name: str, w: float, h: float, x_center: float, y_center: float,
-                 terminal: bool, fixed: bool) -> str:
-        name = _sanitize(raw_name)
-        # If duplicate sanitized name, append a suffix
-        if name in name_seen:
-            i = 1
-            while f"{name}_{i}" in name_seen:
-                i += 1
-            name = f"{name}_{i}"
-        name_seen[name] = name
+                 terminal: bool, fixed: bool) -> None:
+        name = tilos_to_bookshelf[raw_name]
         # Use integer units and avoid zero-size nodes.
         sw = max(1, round(float(w) * scale))
         sh = max(1, round(float(h) * scale))
@@ -124,10 +138,6 @@ def extract_bookshelf_data(
             y_ll=float(sy_ll),
             fixed=bool(fixed),
         ))
-        return name
-
-    # Map TILOS names to Bookshelf names for pin lookup.
-    tilos_to_bookshelf: dict = {}
 
     # Hard macros
     for idx in plc.hard_macro_indices:
@@ -136,8 +146,7 @@ def extract_bookshelf_data(
         w, h = _safe_size(m)
         x, y = temporary_fixed_positions.get(raw, _safe_pos(m))
         fixed = _safe_fixed(m) or raw in temporary_fixed_positions
-        bs_name = add_node(raw, w, h, x, y, terminal=fixed, fixed=fixed)
-        tilos_to_bookshelf[raw] = bs_name
+        add_node(raw, w, h, x, y, terminal=fixed, fixed=fixed)
 
     # Soft macros - by default mark as terminal+fixed
     for idx in plc.soft_macro_indices:
@@ -151,16 +160,14 @@ def extract_bookshelf_data(
             or raw in temporary_fixed_positions
         )
         is_fixed = is_terminal
-        bs_name = add_node(raw, w, h, x, y, terminal=is_terminal, fixed=is_fixed)
-        tilos_to_bookshelf[raw] = bs_name
+        add_node(raw, w, h, x, y, terminal=is_terminal, fixed=is_fixed)
 
     # I/O ports become tiny fixed nodes.
     for idx in plc.port_indices:
         p = plc.modules_w_pins[idx]
         raw = p.get_name()
         x, y = _safe_pos(p)
-        bs_name = add_node(raw, port_size, port_size, x, y, terminal=True, fixed=True)
-        tilos_to_bookshelf[raw] = bs_name
+        add_node(raw, port_size, port_size, x, y, terminal=True, fixed=True)
 
     # Sort: movable first, terminals last (Bookshelf NumTerminals is trailing count)
     nodes.sort(key=lambda n: (n.is_terminal, n.name))
@@ -322,16 +329,18 @@ def convert(benchmark_dir: str, output_dir: str, design: Optional[str] = None,
         if plc_file.exists():
             plc.restore_placement(str(plc_file), ifInital=True, ifReadComment=True)
 
+    node_names = _bookshelf_names(plc)
     nodes, nets, cw, ch, scale = extract_bookshelf_data(
         plc, soft_macros_movable=soft_macros_movable,
         cluster_groups=cluster_groups, group_weight=group_weight,
-        temporary_fixed_positions=temporary_fixed_positions,
+        temporary_fixed_positions=temporary_fixed_positions, node_names=node_names,
     )
 
     print(f"  benchmark={benchmark_dir.name}: {len(nodes)} nodes "
           f"({sum(1 for n in nodes if n.is_terminal)} terminals), "
           f"{len(nets)} nets, canvas={cw:.0f}x{ch:.0f} (scale={scale})")
 
+    (output_dir / f"{design}.names.json").write_text(json.dumps(node_names))
     _write_aux(output_dir, design)
     _write_nodes(output_dir, design, nodes)
     _write_nets(output_dir, design, nets)

@@ -18,12 +18,15 @@ def test_compiled_split_respects_ties_isolates_and_minimum_size():
     ):
         for minimum in (2, 4):
             members = np.array([5, 0, 3, 1, 4, 2])
-            areas = np.ones(6)
+            areas = np.ones(12)
             expected = diagnostic.clustering._balanced_graph_split(
                 members, edges, areas, min_size=minimum
             )
-            actual = diagnostic.compiled_split(members, edges, areas, min_size=minimum)
-            assert diagnostic.split_equal(expected, actual)
+            for compact in (False, True):
+                actual = diagnostic.compiled_split(
+                    members, edges, areas, min_size=minimum, compact=compact
+                )
+                assert diagnostic.split_equal(expected, actual)
 
 
 def test_measure_reports_first_call_and_requested_warm_samples():

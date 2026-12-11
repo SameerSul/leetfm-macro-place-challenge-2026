@@ -138,7 +138,8 @@ build_dreamplace() {
         -DCMAKE_CXX_COMPILER="$TOOLCHAIN/bin/x86_64-conda-linux-gnu-g++" \
         -DCMAKE_CUDA_COMPILER="$TOOLCHAIN/bin/nvcc" \
         -DCUDA_TOOLKIT_ROOT_DIR="$TOOLCHAIN" \
-        -DCUDA_TOOLKIT_INCLUDE="$TOOLCHAIN/targets/x86_64-linux/include" \
+        -DCMAKE_INCLUDE_PATH="$TOOLCHAIN/targets/x86_64-linux/include" \
+        -DCMAKE_LIBRARY_PATH="$TOOLCHAIN/targets/x86_64-linux/lib/stubs" \
         -DBOOST_ROOT="$TOOLCHAIN" -DBoost_NO_SYSTEM_PATHS=ON \
         -DCMAKE_CXX_ABI=0 \
         -DCMAKE_CUDA_ARCHITECTURES="$cuda_arch"

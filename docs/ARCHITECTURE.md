@@ -369,6 +369,15 @@ schedules and must not be used as interchangeable current baselines.
 
 ## Main Components
 
+For standard EDA inputs, fixed standard cells with known geometry enter the
+benchmark as fixed hard nodes. DEF export preserves their input coordinates.
+When the input omits a die area, the exported DEF uses the benchmark canvas.
+
+Bookshelf export records the mapping from original node names to unique solver
+names, including suffixes for collisions after sanitization. Position import and
+visualizer progress use the same mapping. For older exports, the reader replays
+the original hard-macro, soft-macro, then port naming order.
+
 | Path | Role |
 |---|---|
 | `src/main.py` | Evaluator entrypoint. Exposes `MacroPlacer`; applies `SEED` only. |
@@ -512,10 +521,16 @@ selection, without activating new downstream constraints.
 
 ### 2. Grouped DREAMPlace
 
+Each fresh invocation isolates its conversion, configuration and solver output in a
+private subdirectory. The bridge atomically publishes completed coordinate archives
+to the per-design cache and removes temporary solver files. With `keep_log=True`,
+it prints and retains the run directory for inspection.
+
 `utils.constants.DREAMPLACE_GPU = True` runs fresh DREAMPlace solves on the first
 visible CUDA GPU; `False` (the default) keeps CPU execution. The setting is independent of the main
 process's CUDA detection and applies to ordinary and recurrent seeds. CUDA
-cache keys add a backend suffix, while existing CPU cache keys remain valid.
+cache keys add a backend suffix. Both backends hash the ordered groups, ordered member
+names and group weight. The v5 key invalidates previously cached coordinates.
 Cache hits report their backend and skip the subprocess on either setting.
 Grouping, BB updates, legalization, and all seed/final hierarchy gates are the
 same. The focused backend comparison is recorded in
@@ -545,6 +560,8 @@ Lipschitz step. A clean checkout can reproduce the local CUDA 12.1 build with
 all installed Python dependencies, plus 113 toolchain archives with checksums
 in `environment-linux-64.lock`. It initializes its own source repository even
 inside the parent checkout and supports fresh or recorded local source revisions.
+The native build detects CUDA support from the pinned PyTorch wheel, allowing
+CPU benchmark hosts to compile the same configured extensions.
 The CUDA-12 CUB patch, runtime-fixes patch, and progress patch are applied before
 building. The runtime patch captures existing zero-filler handling, the optional
 NCTUgr construction guard, and RUDY logging from the configured install; it does
@@ -820,6 +837,9 @@ parent/child contract. Terminal disjoint-envelope packing and both repair
 replays are removed: envelope intersections alone do not violate macro legality.
 There are no terminal exemptions for edge stretch, impurity, or soft distance.
 
+Each eligible checkpoint comparison consumes one final-audit exact score, including
+comparisons that retain the current placement. The final-audit timing event reports
+this count as `checkpoint_exact_scored` (zero or one).
 After checkpoint selection, one bounded density lane can move only free soft
 macros. It excludes every active, child, and parent owner/bridge role, every
 retained or evidenced soft bundle, fixed soft macros, and any soft macro on a
@@ -1122,7 +1142,8 @@ preserves the nine failed workload/design gates; GPU construction/affinity
 kernels, repeated-query probes, and duplicate comparison controls are retired.
 `test/diagnostic/profile_hierarchy_splits.py` retains the promising compiled
 CPU neighbor-sum experiment on captured production split inputs. It requires
-identical partitions and cut ratios and remains outside the production path.
+identical partitions and cut ratios. The [CPU split replay](HIERARCHY_SPLIT_REPLAY.md)
+compares warm runtime and peak allocation of full-design and group-sized matrices.
 
 The physical-net RUDY DREAMPlace wrapper is also retired after adding seed
 runtime without improving the three tested final placements. Its measurements

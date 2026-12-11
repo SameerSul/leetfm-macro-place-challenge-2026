@@ -27,7 +27,9 @@ with archive checksums; `environment.yml` describes the top-level dependencies.
 Rerunning bootstrap completes an interrupted Python dependency installation.
 The HeteroSTA 1.1-20251211 archive is pinned by upstream and checked against
 the configured archive's SHA-256 before compilation. CUDA headers are located
-explicitly under the toolchain's `targets/x86_64-linux/include`; no local
+via CMake's search paths under `targets/x86_64-linux/include`. The locked
+`targets/x86_64-linux/lib/stubs` supplies the build-time CUDA driver library
+on CPU-only runners. No local
 header symlinks are required.
 Link-time dependency lookup uses the pinned PyTorch/CUDA libraries, preventing
 a host CUDA installation from supplying incompatible transitive libraries.
@@ -38,7 +40,10 @@ of those solver integrations.
 Three tracked patches reproduce the configured runtime: `cuda12-cub.patch`,
 `runtime-fixes.patch`, and `apply_visualizer_patch.py`. They cover CUDA-12 CUB
 compatibility, zero-filler area handling, conditional optional-router creation,
-RUDY logging, and JSON-configured progress frames. The runtime fixes previously
+RUDY logging, and JSON-configured progress frames. On CPU-only build hosts, CMake uses the CUDA version of the pinned PyTorch wheel
+to select CUDA operator compilation. CPU placement runs on these hosts after the
+same native import preflight.
+The runtime fixes previously
 existed only in the ignored install tree. A fresh build also requires explicit
 greedy-legalizer template instantiation, now included in the tracked patch.
 Patches apply per file,

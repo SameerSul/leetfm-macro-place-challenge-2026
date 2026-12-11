@@ -10,9 +10,11 @@ import hashlib
 import io
 import json
 from pathlib import Path
+from functools import partial
 import platform
 import time
 import statistics
+import tracemalloc
 
 import numpy as np
 from numba import njit, __version__ as numba_version
@@ -28,7 +30,7 @@ from placer.local_search.hierarchy_model import HierarchyModel
 
 
 def measure(fn, repeats):
-    """Separate first-call cost from warm wall time."""
+    """Record the first timed call and the warm samples after a second warmup."""
     samples = []
     for _ in range(repeats + 2):
         start = time.perf_counter()
@@ -53,27 +55,46 @@ def split_sums(matrix, candidates, left, right):
     return result
 
 
-def compiled_split(members, edge_weight, areas, *, min_size):
+def compiled_split(members, edge_weight, areas, *, min_size, compact=False):
     """Keep Python's set iteration and tie order; compile only numeric reductions.
 
     Python's compensated sum and compiled additions can still differ. The
     diagnostic rejects unequal partitions/cuts rather than asserting equivalence.
     """
     members = np.asarray(members, dtype=np.int64)
-    # ponytail: dense O(N²) scratch; use sparse rows if larger designs exhaust memory.
-    matrix = np.zeros((len(areas), len(areas)))
-    for (a, b), weight in edge_weight.items():
-        matrix[a, b] = matrix[b, a] = weight
-    degree = {}
-    total = 0.0
-    for i in members:
-        for j in members:
-            if j <= i or matrix[i, j] <= 0:
-                continue
-            weight = float(matrix[i, j])
-            degree[i] = degree.get(i, 0.0) + weight
-            degree[j] = degree.get(j, 0.0) + weight
-            total += weight
+    if compact:
+        # Index only this group's rows, retaining global IDs for set order and tie breaking.
+        ids = members.tolist()
+        local = {node: i for i, node in enumerate(ids)}
+        matrix = np.zeros((len(ids), len(ids)))
+        degree = {}
+        total = 0.0
+        for i in ids:
+            for j in ids:
+                if j <= i:
+                    continue
+                weight = edge_weight.get((i, j), 0.0)
+                if weight == 0.0:
+                    continue
+                matrix[local[i], local[j]] = matrix[local[j], local[i]] = weight
+                if weight > 0.0:
+                    degree[i] = degree.get(i, 0.0) + weight
+                    degree[j] = degree.get(j, 0.0) + weight
+                    total += weight
+    else:
+        matrix = np.zeros((len(areas), len(areas)))
+        for (a, b), weight in edge_weight.items():
+            matrix[a, b] = matrix[b, a] = weight
+        degree = {}
+        total = 0.0
+        for i in members:
+            for j in members:
+                if j <= i or matrix[i, j] <= 0:
+                    continue
+                weight = float(matrix[i, j])
+                degree[i] = degree.get(i, 0.0) + weight
+                degree[j] = degree.get(j, 0.0) + weight
+                total += weight
     if total <= 0 or len(members) < 2 * min_size:
         return None
     target = 0.5 * float(np.sum(areas[members]))
@@ -84,7 +105,13 @@ def compiled_split(members, edge_weight, areas, *, min_size):
     area = float(areas[seed])
     while len(left) < len(members) - min_size and area < target:
         candidates = np.asarray(sorted(right), dtype=np.int64)
-        sums = split_sums(matrix, candidates, np.asarray(list(left)), np.asarray(list(right)))
+        if compact:
+            sums = split_sums(
+                matrix, np.asarray([local[x] for x in candidates]),
+                np.asarray([local[x] for x in left]), np.asarray([local[x] for x in right]),
+            )
+        else:
+            sums = split_sums(matrix, candidates, np.asarray(list(left)), np.asarray(list(right)))
         best = None
         for node, (to_left, to_right) in zip(candidates, sums):
             penalty = abs((area + float(areas[node])) - target) / max(target, 1.0)
@@ -104,7 +131,7 @@ def compiled_split(members, edge_weight, areas, *, min_size):
     cut = 0.0
     for a in left:
         for b in right:
-            cut += float(matrix[a, b])
+            cut += float(matrix[local[a], local[b]] if compact else matrix[a, b])
     return left, right, float(cut / max(total, 1e-12))
 
 
@@ -147,8 +174,11 @@ def benchmark_report(name, repeats):
         },
     )
     for members, edges, areas, minimum, expected in splits:
-        row = {"members": len(members), "backends": {}}
-        for mode, function in (("python", original), ("compiled", compiled_split)):
+        row = {"members": len(members), "design_macros": len(areas), "backends": {}}
+        backends = (("python", original), ("compiled", compiled_split),
+                    ("compact", partial(compiled_split, compact=True)))
+        offset = len(report["splits"]) % len(backends)
+        for mode, function in backends[offset:] + backends[:offset]:
 
             def run():
                 return function(members, edges, areas, min_size=minimum)
@@ -156,6 +186,13 @@ def benchmark_report(name, repeats):
             exact = split_equal(expected, run())
             assert exact, (name, mode, len(members))
             row["backends"][mode] = dict(timing=measure(run, repeats), exact=exact)
+            if mode != "python":
+                tracemalloc.start()
+                try:
+                    run()
+                    row["backends"][mode]["peak_traced_bytes"] = tracemalloc.get_traced_memory()[1]
+                finally:
+                    tracemalloc.stop()
         report["splits"].append(row)
     assert np.array_equal(positions, benchmark.macro_positions.numpy())
     report["read_only_verified"] = True

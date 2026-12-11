@@ -122,7 +122,7 @@ def main():
         if args.out_tcl:
             from eda_io import write_tcl
             macro_only = {n: placements[n] for n in result.hard_names
-                          if n in placements}
+                          if n in placements and n not in result.fixed_cells}
             write_tcl(macro_only, result.design, args.out_tcl,
                       dialect=args.tcl_dialect)
             outputs["tcl"] = args.out_tcl

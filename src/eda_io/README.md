@@ -54,11 +54,11 @@ Liberty scales weights by sink capacitance.
 
 - **Hard macros**: components whose LEF CLASS is BLOCK. If no BLOCK masters
   exist anywhere, components >10x the median area are treated as macros.
-- **Soft macros**: standard cells are clustered (~50 cells each) - by
+- **Soft macros**: movable standard cells are clustered (~50 cells each) - by
   location when the DEF has them placed, by net connectivity when not. The
   cluster becomes a square soft macro of the summed cell area.
-- **Fixed stays fixed**: DEF `FIXED` components keep their location; the
-  placer never moves them.
+- **Fixed components** retain their original DEF positions. Each fixed component with
+  known geometry occupies its own hard node, including fixed standard cells.
 - **Blockages**: DEF placement blockages become fixed dummy macros, so the
   placer treats keep-out zones as occupied.
 - **Die origin**: DEF coordinates are absolute; everything is shifted so the
@@ -72,10 +72,12 @@ Liberty scales weights by sink capacitance.
 
 - **Updated DEF** - the input DEF patched in place: every component gets its
   ` + PLACED ( x y ) orient` (or `FIXED` if it was fixed), all other sections
-  byte-identical. Without an input DEF a minimal valid DEF is generated.
+  byte-identical. Without an input DEF, the writer uses the inferred benchmark canvas stored in
+  `result.design.die_area`.
   Std cells translate along with their cluster.
 - **Tcl script** - `set_cell_location` (ICC2, default) or `placeInstance`
-  (Innovus, `--tcl-dialect innovus`), plus fixing the placed macros.
+  (Innovus, `--tcl-dialect innovus`), plus fixing the placed macros. Fixed
+  standard cells stay in the DEF and are excluded from macro Tcl commands.
 - **QoR report (.rpt)** - design stats, HPWL before/after, hard overlaps
   resolved, evaluator validity, exact proxy-cost breakdown
   (wirelength/density/congestion), runtime.
@@ -119,7 +121,7 @@ design = read_design(lef=["cells.lef"], def_file="floor.def", sdc=["t.sdc"])
 result = build_benchmark(design)
 placement = MacroPlacer().place(result.benchmark)   # exact scoring works:
                                                     # result.plc is attached
-write_def(design, result.placements_um(placement), "out.def",
+write_def(result.design, result.placements_um(placement), "out.def",
           template_path="floor.def")
 ```
 
