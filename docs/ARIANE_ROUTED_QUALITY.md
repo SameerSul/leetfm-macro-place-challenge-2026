@@ -18,6 +18,30 @@ For a legal proxy reference, use the original bundled Ariane133 `legalized.plc` 
 
 The repository's first team placer, commit `4e3f3b1`, scored 0.711000204 on this input, with 19 hard macros and 18 soft clusters outside the challenge canvas. The raw `initial.plc` also exceeds that canvas. Both fit the larger physical reference die. Historical physical timing uses the same clock, floorplan and route settings as the incumbent and candidate.
 
+The packaged legalized reference routed at −2.07 ns worst slack, −14,805.74 ns total negative slack and 4,278,924.45 µm of global wire. Moving from that reference to the incumbent gained 100 ps and 1,101.68 ns on the two timing metrics. The new move adds **60% of the earlier worst-slack improvement** and **18.9% of the earlier total-slack improvement**. It gives back 14,660.40 µm of an earlier 456,649.80 µm wirelength saving (3.21%). These comparisons use printed OpenROAD precision. The two soft-coordinate versions of the reference generate byte-identical physical DEFs.
+
+If “original” means the first team algorithm instead, its matching physical run produced −1.98 ns worst slack and −14,638.26 ns total negative slack. On that reference the pre-investigation gain was 10 ps of worst slack (one reporting increment) and 934.20 ns of total negative slack. The new gain of 208.19 ns is 22.3% of the historical total-slack improvement. The original submission's out-of-bounds hard coordinates make this a physical reference only. [Original, first-team and current physical measurements](benchmarks/2026-12-10-ariane133-history.tsv)
+
+After setting `TRIAL` to an output directory, reproduce the legal comparison input by loading the design's bundled legalized placement and correcting boundary roundoff using the placer's clamping function. The resulting array can be passed to the same DEF exporter and Docker command below.
+
+```sh
+PYTHONPATH=.:src uv run python - <<'PYTHON'
+import os
+from pathlib import Path
+import numpy as np
+from macro_place.evaluate import NG45_BENCHMARKS
+from macro_place.loader import load_benchmark
+from macro_place.utils import validate_placement
+from placer.plc.placement import clamp_in_bounds
+
+design = Path(NG45_BENCHMARKS["ariane133"])
+benchmark, _ = load_benchmark(str(design / "netlist.pb.txt"), str(design / "legalized.plc"))
+xy = clamp_in_bounds(benchmark.macro_positions.clone(), benchmark)
+assert validate_placement(xy, benchmark)[0]
+np.save(Path(os.environ["TRIAL"]) / "original.npy", xy.numpy())
+PYTHON
+```
+
 ## Generate and verify candidates
 
 The replay looks for hard-macro pairs less than 1 µm apart with at least 5 µm of facing edge. It moves an entire leaf and its owned soft members, skips fixed members and partial bundles, and checks legality, the archived final hierarchy limits, independent RTL tags and proxy. The source archive omits live movement windows, so replay cannot certify those windows. Benchmark identity never selects a production move. The four-design NG45 sweep using the default distances improved proxy on three designs and preserved the fourth. [NG45 sweep](benchmarks/2026-12-10-macro-channels.tsv)
