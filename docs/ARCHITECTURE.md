@@ -1,5 +1,7 @@
 # VivaPlace v2 — Architecture
 
+The optional [macro-channel timing replay](ARIANE_ROUTED_QUALITY.md) generates legal rigid-leaf moves from archived placements and compares them through OpenROAD.
+
 ## Overview
 
 `MacroPlacer.place()` always routes through `_hierarchy_floorplan()` in
