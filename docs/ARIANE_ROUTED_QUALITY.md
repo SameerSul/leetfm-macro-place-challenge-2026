@@ -59,7 +59,7 @@ The candidate NPY SHA-256 is `df7a1cbdff85718bc33bb6ea58f8585d25cdce18ceed7a04a7
 
 ## Reproduce the paired OpenROAD run
 
-The Util_51 reference and challenge inputs match all 133 SRAM instance names and dimensions. Initial lower-left positions agree within 0.006 µm. The Util_51 die is 1599.99 × 1600.06 µm and extends beyond the 1433.406 µm square challenge canvas. Both physical runs use the same manual DEF, track grid, LEF, Liberty and SDC. The exporter replaces all SRAM positions and orientations, leaves IO pins in place and freezes the SRAMs. Timing uses propagated clocks and global-route parasitic estimates. Full detailed routing, extracted timing and independent-design validation require separate evidence.
+The Util_51 reference and challenge inputs match all 133 SRAM instance names and dimensions. Initial lower-left positions agree within 0.006 µm. The Util_51 die is 1599.99 × 1600.06 µm and extends beyond the 1433.406 µm square challenge canvas. Both physical runs use the same manual DEF, track grid, LEF, Liberty and SDC. The exporter replaces all SRAM positions and orientations, leaves IO pins in place and freezes the SRAMs. Timing uses propagated clocks and global-route parasitic estimates. These global-route estimates precede detailed routing and extracted timing.
 
 ```sh
 export INPUT="$TRIAL/inputs/paired-ng45-a/pairs/ariane133/round-1/candidate/ariane133.npy"
@@ -76,3 +76,7 @@ for arm in incumbent candidate; do
     -threads 2 -exit /trial.tcl > "$TRIAL/$arm/openroad.log" 2>&1 || exit 1
 done
 ```
+
+## Independent NVDLA trial
+
+We applied the same default geometric search to NVDLA before inspecting its physical timing. The selected leaf move reduced exact proxy from 0.7275852 to 0.7274827 and global-route wirelength from 12,554,033.40 to 12,519,078.15 µm (−0.28%). Worst setup slack worsened from −69.01 to −71.97 ns, and total negative slack worsened by 1.68%. Both alternatives used the same physical netlist, synthesized clocks, track assumptions and 0.9 ns clock constraint. The result supports keeping NVDLA's incumbent when timing is the objective and retaining the operator as a source of proposals requiring physical evaluation. [Paired NVDLA results](benchmarks/2026-12-10-nvdla-global-route.tsv) · [Reproduction](../test/diagnostic/nvdla_route/README.md)
