@@ -87,6 +87,8 @@ Applying the identical grid rule to the original legalized input produced −2.2
 
 The timing result reversed. Worst slack went from −1.96 ns (incumbent) to −2.02 ns (candidate), and total negative slack went from −13,513.37 ns to −13,634.92 ns. The solver places standard cells and builds clock trees independently after the input change. This comparison measures the entire resulting layout. The original 60 ps gain does not carry over to the grid-aligned flow. [Grid-aligned physical metrics and DEF hashes](benchmarks/2026-12-10-ariane133-grid.tsv)
 
+The two native Linux workers reproduced the grid-aligned timing and wirelength measurements. Each reached the 180-minute job limit during detailed routing. Neither produced a finished design-rule report or extracted timing. Intermediate violation counts covered partly routed layouts. [Native runs and router logs](https://github.com/AbhiByte/leetfm-macro-place-challenge-2026/actions/runs/48687712358)
+
 ## Independent NVDLA trial
 
 We applied the same default geometric search to NVDLA before inspecting its physical timing. The selected leaf move reduced exact proxy from 0.7275852 to 0.7274827 and global-route wirelength from 12,554,033.40 to 12,519,078.15 µm (−0.28%). Worst setup slack worsened from −69.01 to −71.97 ns, and total negative slack worsened by 1.68%. Both alternatives used the same physical netlist, synthesized clocks, track assumptions and 0.9 ns clock constraint. The result supports keeping NVDLA's incumbent when timing is the objective and retaining the operator as a source of proposals requiring physical evaluation. [Paired NVDLA results](benchmarks/2026-12-10-nvdla-global-route.tsv) · [Reproduction](../test/diagnostic/nvdla_route/README.md)
