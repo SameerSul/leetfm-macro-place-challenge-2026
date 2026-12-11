@@ -37,7 +37,7 @@ presented as VivaPlace measurements or forecasts.
    [extended TCAD paper](https://doi.org/10.1109/TCAD.2020.3003843).
    VivaPlace uses the pinned DREAMPlace global placer through
    `src/dreamplace_bridge/`; DREAMPlace legalization and detailed placement are
-   disabled. The [September 9 backend trial](../ml_data/dreamplace_cuda/20260909/results.md)
+   disabled. The [September 9 backend trial](PROGRESS.md)
    exposes the existing CUDA implementation as an opt-in backend. CPU remains
    the default; that trial's measured results are separate from paper speedups.
 
@@ -302,14 +302,14 @@ related-work results are not confused with VivaPlace's measured results.
     hierarchy-leaf B*-tree/contour seed was tested on 2026-08-11 and removed
     after selecting on 0/17 IBM designs; it did not copy or reproduce the
     upstream evolutionary packing implementation. See the
-    [diagnostic report](../ml_data/re2map_packing_tree/20260811-results.md).
+    [historical experiment record](PROGRESS.md).
 
 29. **PyTorch sparse graph operations and reproducibility — rejected experiment, retired.**
     PyTorch contributors, “torch.sparse.mm” and “Reproducibility,” PyTorch 2.10
     online documentation, accessed 2026-09-11; no paginated venue or DOI.
     [Sparse multiplication](https://docs.pytorch.org/docs/2.10/generated/torch.sparse.mm.html),
     [reproducibility](https://docs.pytorch.org/docs/2.10/notes/randomness.html).
-    The offline [GPU graph comparison](../ml_data/gpu_graphs/20260911/results.md)
+    The offline [GPU graph comparison](PROGRESS.md)
     tested CSR sparse multiplication for batched ownership affinity. It checked
     exact weights and frontier ordering separately because CPU/CUDA numerical
     agreement is not guaranteed. These APIs do not replace the production
@@ -323,7 +323,7 @@ related-work results are not confused with VivaPlace's measured results.
     DREAMPlace-based Macro Placement,” ISPD 2023, pp. 149–157.
     [DOI](https://doi.org/10.1145/3569052.3578923),
     [NVIDIA author paper](https://d1qx31qr3h6wln.cloudfront.net/publications/AutoDMP.pdf).
-    The [GPU placement experiments](GPU_PLACEMENT_EXPERIMENTS.md) reused
+    The GPU placement experiments (see the historical GPU entries in [PROGRESS.md](PROGRESS.md)) reused
     DREAMPlace's RUDY and area adjustment and independently added moving macro
     blockage demand. That ineffective seed wrapper was retired on September 12;
     the shared occupancy math remains in the promising soft-refinement replay. They do not reproduce AutoDMP's capacity-denominator
@@ -337,15 +337,366 @@ related-work results are not confused with VivaPlace's measured results.
     PyTorch contributors, “torch.segment_reduce,” PyTorch 2.10 online
     documentation, accessed 2026-09-11; no paginated venue or DOI.
     [API documentation](https://docs.pytorch.org/docs/2.10/generated/torch.segment_reduce.html).
-    The offline [soft-refinement experiment](GPU_PLACEMENT_EXPERIMENTS.md)
+    The offline soft-refinement experiment (see the historical GPU entries in [PROGRESS.md](PROGRESS.md))
     reuses segmented extrema and sums for differentiable physical-net
     wirelength and routing demand. CPU/CUDA numerical and gradient checks
     precede fresh exact output validation; this is not a production scorer.
-    The [September 12 follow-up](GPU_SOFT_REFINEMENT_20260912.md) compares
+    The September 12 follow-up (see the historical GPU entries in [PROGRESS.md](PROGRESS.md)) compares
     earlier checkpoints and weights the same differentiable route demand with
     VivaPlace's existing exact baseline congestion-tail derivatives. That
     guidance is an independent repository adaptation, not a PyTorch method or
     a claim that rectangular-route gradients are exact.
+
+32. **Disjoint graph batching — research-only GNN prototype.** PyTorch
+    Geometric contributors, “Advanced Mini-Batching,” PyG 2.9 online
+    documentation, accessed 2026-11-25; no paginated venue or DOI.
+    [Official documentation](https://pytorch-geometric.readthedocs.io/en/latest/advanced/batching.html).
+    The [hierarchy GNN experiment](HIERARCHY_EXPERIMENTS.md) independently
+    uses the disjoint-union batching pattern with plain PyTorch tensors.
+    It does not add a PyG dependency or change the canonical hierarchy graph.
+
+33. **GraphSAGE mean aggregation — research-only, independently adapted.**
+    William L. Hamilton, Rex Ying, and Jure Leskovec, “Inductive Representation
+    Learning on Large Graphs,” *Advances in Neural Information Processing
+    Systems* 30, 2017, pp. 1024–1034.
+    [Publisher record](https://papers.nips.cc/paper_files/paper/2017/hash/5dd9db5e033da9c6fb5ba83c7a7ebea9-Abstract.html).
+    The [hierarchy GNN experiment](HIERARCHY_EXPERIMENTS.md) concatenates
+    each node's embedding with its weighted neighbor mean. It uses all cached
+    internal neighbors and supervised exact-improvement labels, rather than
+    reproducing the paper's neighbor sampler or unsupervised training.
+    No results from the paper are VivaPlace measurements or forecasts.
+
+34. **PyTorch indexed aggregation — research-only GNN prototype.** PyTorch
+    contributors, “torch.Tensor.index_add_,” PyTorch 2.9 online documentation,
+    accessed 2026-11-25; no paginated venue or DOI.
+    [Official API](https://docs.pytorch.org/docs/2.9/generated/torch.Tensor.index_add_.html).
+    The [prototype](HIERARCHY_EXPERIMENTS.md) uses indexed sums for message
+    aggregation and graph/candidate pooling. CUDA reductions may differ in
+    floating-point accumulation order; equivalence tests use tolerances.
+
+35. **Graphormer structural attention — research-only, independently adapted.**
+    Chengxuan Ying, Tianle Cai, Shengjie Luo, Shuxin Zheng, Guolin Ke, Di He,
+    Yanming Shen, and Tie-Yan Liu, “Do Transformers Really Perform Badly for
+    Graph Representation?,” *Advances in Neural Information Processing
+    Systems* 34, 2021, pp. 28877–28888.
+    [Publisher record](https://proceedings.neurips.cc/paper/2021/hash/f1c1592588411002af340cbaedd6fc33-Abstract.html),
+    [paper](https://proceedings.neurips.cc/paper_files/paper/2021/file/f1c1592588411002af340cbaedd6fc33-Paper.pdf).
+    The [hierarchy encoder experiment](HIERARCHY_EXPERIMENTS.md) independently
+    uses graph-distance attention bias, with exact short distances and logarithmic
+    long-distance buckets. It adds relative placement and direct cached-edge
+    weight biases. It does not reproduce Graphormer's centrality encoding,
+    shortest-path edge-feature averaging, training corpus, or reported results.
+    Macro-level attention stays inside existing leaf/child components; it never creates
+    hierarchy edges. Source results are not VivaPlace measurements or forecasts.
+    The later [global hierarchy scan](HIERARCHY_EXPERIMENTS.md#global-hierarchy-scans-and-guarded-transfers-2026-11-27)
+    reuses the attention block over component tokens, with complete-net routing
+    biases including high-fanout nets. That routing-only context does not create
+    structural hierarchy edges. Its exact proposal search and ownership gates
+    are independent VivaPlace adaptations, not results reported by this paper.
+
+36. **PyTorch scaled dot-product attention — research-only hierarchy transformer.**
+    PyTorch contributors, “scaled_dot_product_attention,” PyTorch 2.4.1 runtime
+    API and versioned source, accessed 2026-11-26; no paginated venue or DOI.
+    [Versioned source](https://github.com/pytorch/pytorch/blob/v2.4.1/torch/nn/functional.py).
+    The [offline transformer](HIERARCHY_EXPERIMENTS.md) uses additive learned
+    graph/geometry bias and padding-key masks with zero attention dropout.
+    Size buckets batch independent components without allocating a whole-floor
+    attention matrix. CPU/CUDA tests check predictions, gradients, padding,
+    permutation invariance, and component isolation; no additional attention
+    dependency or production inference path is introduced.
+
+37. **REINFORCE — research-only hierarchy policy fine-tuning.** Ronald J.
+    Williams, “Simple statistical gradient-following algorithms for
+    connectionist reinforcement learning,” *Machine Learning* 8, 1992,
+    pp. 229–256. [DOI and publisher record](https://doi.org/10.1007/BF00992696).
+    The [RL experiment](HIERARCHY_EXPERIMENTS.md) independently implements
+    episodic score-function policy gradients and a baseline estimated from
+    prior episodes. The original pilots used returns-to-go; current updates
+    center retained episode return as described in reference 40. Exact-proxy
+    reward, legal action masks,
+    bounded relocation/swap proposals, and terminal best-state restoration are
+    repository adaptations. This is not PPO or a production placement operator.
+
+38. **ChiPFormer — research context for pretrained transformer fine-tuning.**
+    Yao Lai, Jinxin Liu, Zhentao Tang, Bin Wang, Jianye Hao, and Ping Luo,
+    “ChiPFormer: Transferable Chip Placement via Offline Decision Transformer,”
+    *Proceedings of the 40th International Conference on Machine Learning*,
+    PMLR 202, 2023, pp. 18346–18364.
+    [Publisher record and author paper](https://proceedings.mlr.press/v202/lai23c.html).
+    This motivates studying pretrained transformer placement policies with
+    additional interactions. The [local RL pilot](HIERARCHY_EXPERIMENTS.md)
+    uses the existing graph-state encoder and REINFORCE, not ChiPFormer's
+    return-conditioned sequence model, from-scratch placement, training corpus,
+    or experimental protocol. Paper results are not VivaPlace measurements
+    or forecasts.
+
+39. **PyTorch reproducibility configuration — research-only RL trainer.**
+    PyTorch contributors, “Reproducibility,” PyTorch 2.4.1 documentation,
+    accessed 2026-11-26; no paginated venue or DOI.
+    [Versioned official guide](https://github.com/pytorch/pytorch/blob/v2.4.1/docs/source/notes/randomness.rst).
+    The [RL runner](HIERARCHY_EXPERIMENTS.md) fixes the cuBLAS workspace before
+    CUDA initialization, seeds explicit generators, and requests deterministic
+    Torch operations. The existing CPU routing-smoothing path avoids an
+    unsupported deterministic CUDA cumulative sum. A fixed-stack, two-update
+    CUDA test checks bitwise repeatability; it is not a cross-platform guarantee.
+
+40. **State-dependent policy-gradient baselines — research-only RL correction.**
+    Richard S. Sutton, David A. McAllester, Satinder P. Singh, and Yishay Mansour,
+    “Policy Gradient Methods for Reinforcement Learning with Function
+    Approximation,” *Advances in Neural Information Processing Systems 12*,
+    NIPS 1999 (proceedings published 2000), pp. 1057–1063; no DOI listed.
+    [Primary proceedings and paper](https://proceedings.neurips.cc/paper/1999/hash/464d828b85b0bed98e80ade0a5c43b0f-Abstract.html).
+    The [RL diagnostic](HIERARCHY_EXPERIMENTS.md) independently applies its
+    action-independent baseline principle to remove the known state offset
+    after best-state restoration. Complete retained episode return replaces
+    uncentered returns-to-go in the policy update. No critic or convergence
+    result from the paper is reproduced; VivaPlace quality is measured separately.
+
+41. **RankNet pairwise logistic loss — research-only gain-ranking adaptation.**
+    Chris Burges, Tal Shaked, Erin Renshaw, Ari Lazier, Matt Deeds, Nicole
+    Hamilton, and Greg Hullender, “Learning to Rank using Gradient Descent,”
+    *Proceedings of the 22nd International Conference on Machine Learning*,
+    ICML 2005, pp. 89–96. DOI: **10.1145/1102351.1102363**.
+    [Primary author report and paper](https://www.microsoft.com/en-us/research/publication/learning-to-rank-using-gradient-descent/).
+    The [hierarchy encoder diagnostic](HIERARCHY_EXPERIMENTS.md) independently
+    adapts pairwise logistic penalties, using exact retained-gain differences
+    as weights and up to 16 anchors against all eligible training candidates.
+    Binary calibration remains alongside ranking. This is not a reproduction
+    of the paper's dataset, model, training protocol, or reported gains.
+
+42. **EfficientPlace — future work: search-guided training.** Zijie Geng, Jie
+    Wang, Ziyan Liu, Siyuan Xu, Zhentao Tang, Mingxuan Yuan, Jianye Hao,
+    Yongdong Zhang, and Feng Wu, “Reinforcement Learning within Tree Search
+    for Fast Macro Placement,” ICML 2024, PMLR 235, pp. 15402–15417.
+    [Primary proceedings](https://proceedings.mlr.press/v235/geng24b.html).
+    Supports investigating bounded search as a source of useful training
+    experience. Its constructive placement algorithm and HPWL results are not
+    implemented or reproduced in VivaPlace.
+
+43. **MaskRegulate — research context: refinement formulation.** Ke Xue,
+    Ruo-Tong Chen, Xi Lin, Yunqi Shi, Shixiong Kai, Siyuan Xu, and Chao Qian,
+    “Reinforcement Learning Policy as Macro Regulator Rather than Macro
+    Placer,” NeurIPS 2024, volume 37, pp. 140565–140588.
+    DOI: **10.52202/079017-4462**.
+    [Primary proceedings](https://proceedings.neurips.cc/paper_files/paper/2024/hash/fe224a60b878e79d5b3d79d7f113f76b-Abstract-Conference.html).
+    Refinement of existing placements is relevant to the local task. Its
+    regularity objective and commercial-tool PPA measurements are not adopted.
+
+44. **DAgger — independently adapted research trial: label policy-visited states.** Stéphane Ross,
+    Geoffrey Gordon, and Drew Bagnell, “A Reduction of Imitation Learning and
+    Structured Prediction to No-Regret Online Learning,” AISTATS 2011,
+    PMLR 15, pp. 627–635.
+    [Primary proceedings](https://proceedings.mlr.press/v15/ross11a.html).
+    Motivates aggregating expert labels on states encountered by the current
+    policy. The [serial training trial](HIERARCHY_EXPERIMENTS.md#serial-keepdrop-trials-2026-11-27)
+    labels a finite menu on saved policy visits. This independent adaptation
+    has neither the paper's expert nor its theoretical guarantees; it is offline
+    and fails the local two-seed validation gate. The rejected data treatment
+    is not evidence against the source's imitation-learning guarantees.
+
+45. **Discrete SAC — research-only candidate-policy trial.** Petros
+    Christodoulou, “Soft Actor-Critic for Discrete Action Settings,” arXiv
+    preprint 1910.07207, 2019; no publisher pagination.
+    [Primary author paper](https://arxiv.org/abs/1910.07207).
+    The [serial learner trial](HIERARCHY_EXPERIMENTS.md#discrete-sac-trial)
+    independently adapts categorical actor updates, twin candidate critics and
+    target networks with fixed temperature, exact legal masks and a finite
+    undiscounted horizon. CPU/CUDA checks cover update mechanics; no published
+    result establishes a local placement gain or production promotion.
+    VivaPlace's first seed improves locally, but its second ties the parent;
+    the method fails the local repeatability gate and is not selected.
+
+46. **Stable Discrete SAC — future work: critic/entropy stability ablation.**
+    Haibin Zhou, Tong Wei, Zichuan Lin, Junyou Li, Junliang Xing, Yuanchun Shi,
+    Li Shen, Chao Yu, and Deheng Ye, “Revisiting Discrete Soft Actor-Critic,”
+    Transactions on Machine Learning Research, November 2024; unpaginated
+    article, author version arXiv:2209.10081v4.
+    [Primary author paper](https://arxiv.org/html/2209.10081v4),
+    [review record](https://openreview.net/forum?id=EUF2R6VBeU).
+    Identifies discrete-SAC failure modes and proposes entropy penalties and
+    Q-estimation changes. Game results do not establish placement performance.
+
+47. **DSPLACE — research context: discrete SAC applied to placement.** Lingyan
+    Fan, Canming Ding, Jiangxia Deng, Hailuan Liu, and Guorui Feng, “Efficient
+    Chip Macro Placement via Discrete Soft Actor-Critic with Enhanced Channel
+    Attention,” IEICE Transactions on Electronics E109-C(9), September 2026,
+    pp. 377–380. DOI: **10.1587/transele.2025ECS6022**.
+    [Primary publisher text](https://globals.ieice.org/en_transactions/electronics/10.1587/transele.2025ECS6022/_f).
+    Uses constructive grid placement, incremental HPWL, and channel attention.
+    Its results do not isolate our transformer, exact proxy, hierarchy contract,
+    soft macros, or refinement operators. No reported speedup is forecast here.
+
+48. **PPO — research-only policy-gradient control.** John Schulman, Filip
+    Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov, “Proximal Policy
+    Optimization Algorithms,” arXiv preprint 1707.06347, 2017; no publisher
+    pagination. [Primary author paper](https://arxiv.org/abs/1707.06347).
+    Clipped policy updates allow several minibatch passes over a collected
+    rollout batch. The [serial control](HIERARCHY_EXPERIMENTS.md#ppogae-control)
+    independently adapts clipped categorical updates to exact saved legal menus.
+    CPU/CUDA mechanics pass. VivaPlace's separate two-seed native trial retains
+    a small IBM18 gain; this is a local result, not a forecast from the paper.
+    The later [coordinate generator](HIERARCHY_EXPERIMENTS.md#direct-hierarchy-placement-generator-2026-11-27)
+    independently combines categorical hierarchy choice and Gaussian latent
+    coordinates with PPO. Likelihoods use raw actions, while deterministic
+    feasibility repair affects the rewarded placement. That first generative
+    adaptation loses quality despite lower rollout time and is not selected.
+    The [global-scan continuation](HIERARCHY_EXPERIMENTS.md#global-hierarchy-scans-and-guarded-transfers-2026-11-27)
+    independently uses a joint Gaussian action across all generated proposals.
+    Exact selection and repair are deterministic environment operations; the
+    PPO likelihood includes the complete raw action, rather than only its
+    winning component. This is a separate local experiment and compute budget.
+    Its first two-seed trial rejects retraining because only one seed improves
+    on frozen global search; the lower frozen-search proxy uses many more exact
+    evaluations. Neither result is a published PPO or GPU-efficiency claim.
+    For the later [stagnation diagnosis](HIERARCHY_EXPERIMENTS.md#stagnation-diagnosis-2026-11-27),
+    OpenAI contributors, “Proximal Policy Optimization,” *Spinning Up*
+    documentation, accessed 2026-11-27, unpaginated and without a separate DOI,
+    [official explanation](https://spinningup.openai.com/en/latest/algorithms/ppo.html),
+    verifies that PPO-Clip is not a hard KL constraint and describes KL early
+    stopping. The diagnosis replays existing updates and compares actor/critic
+    loss branches; it does not promote a new optimizer safeguard or attribute
+    VivaPlace's measured drift to a result claimed by the source.
+
+49. **GAE — research-only learned-value control.** John Schulman, Philipp
+    Moritz, Sergey Levine, Michael I. Jordan, and Pieter Abbeel,
+    “High-Dimensional Continuous Control Using Generalized Advantage
+    Estimation,” ICLR 2016, unpaginated conference paper; author version
+    arXiv:1506.02438v6, 2018.
+    [Primary author paper](https://arxiv.org/pdf/1506.02438).
+    Supplies the value-based advantage-estimation approach for a PPO control;
+    the serial PPO control uses lambda 0.95 and discount one with explicit terminal
+    masks. This does not replace the original REINFORCE EMA baseline or establish
+    a placement gain from the paper's continuous-control results.
+
+50. **IQL — future work: offline transition learning.** Ilya Kostrikov,
+    Ashvin Nair, and Sergey Levine, “Offline Reinforcement Learning with
+    Implicit Q-Learning,” ICLR 2022, unpaginated conference paper; author
+    preprint arXiv:2110.06169, 2021.
+    [Primary author paper](https://arxiv.org/abs/2110.06169).
+    In-sample value learning and advantage-weighted policy extraction motivate
+    an offline alternative after collecting diverse, successful transitions.
+    Static one-step candidate labels are not a complete sequential RL dataset.
+
+51. **AWAC — future work: offline-to-online policy training.** Ashvin Nair,
+    Abhishek Gupta, Murtaza Dalal, and Sergey Levine, “AWAC: Accelerating
+    Online Reinforcement Learning with Offline Datasets,” arXiv:2006.09359,
+    2020, revised author version 2021; no publisher pagination cited.
+    [Primary author paper](https://arxiv.org/abs/2006.09359),
+    [author project](https://awacrl.github.io/).
+    Reuses prior demonstrations and suboptimal transitions before online
+    improvement. Its robot-control results are not placement measurements.
+
+52. **Double DQN — future work: minimal value-based replay control.** Hado
+    van Hasselt, Arthur Guez, and David Silver, “Deep Reinforcement Learning
+    with Double Q-Learning,” AAAI 2016, volume 30(1), pp. 2094–2100.
+    DOI: **10.1609/aaai.v30i1.10295**.
+    [Primary author paper](https://arxiv.org/abs/1509.06461).
+    Separates target-action selection from evaluation to address overestimation.
+    A variable-candidate placement head would need action descriptors and next
+    masks, rather than a fixed semantic interpretation of shortlist indices.
+
+53. **DiversePlace — future work, recent preprint: curriculum and archives.**
+    Wenrui Zhou, Jiashun Liu, Wenji Fang, Zhiyao Xie, and Ling Pan,
+    “DiversePlace: Diversity-Seeking Curriculum Reinforcement Learning for
+    Macro Placement,” arXiv:2611.34472v1, 25 November 2026; no verified
+    peer-reviewed venue or publisher pagination.
+    [Primary preprint](https://arxiv.org/html/2611.34472v1).
+    Expanding placement horizons and quality-gated archives motivate curriculum
+    research. Its diversity reward and HPWL objective are not proposed as
+    replacements for VivaPlace's exact-proxy acceptance objective.
+
+54. **Chip placement diffusion — future work: dataset generation context.**
+    Vint Lee, Minh Nguyen, Leena Elzeiny, Chun Deng, Pieter Abbeel, and John
+    Wawrzynek, “Chip Placement with Diffusion Models,” ICML 2025, PMLR 267,
+    pp. 33499–33514.
+    [Primary proceedings](https://proceedings.mlr.press/v267/lee25y.html).
+    Large synthetic pretraining corpora and guided sampling offer a different
+    approach to transfer. This would be a substantial proposal-model change,
+    without native guarantees for our hierarchy/margin contract; not implemented.
+    The [direct coordinate experiment](HIERARCHY_EXPERIMENTS.md#direct-hierarchy-placement-generator-2026-11-27)
+    shares the motivation for learned placement generation, but implements a
+    bounded Gaussian patch policy, not diffusion or the paper's data generator.
+
+55. **EXPlace — research context: explicit placement knowledge.** Chengrui
+    Gao, Yunqi Shi, Ke Xue, Ruo-Tong Chen, Siyuan Xu, Mingxuan Yuan, Chao Qian,
+    and Zhi-Hua Zhou, “Expertise Can Be Helpful for Reinforcement Learning-based
+    Macro Placement,” ICLR 2026, unpaginated conference paper.
+    [Primary paper](https://openreview.net/pdf/3c5ad9254df0e7614e6eae0c9b6830f04a287f71.pdf),
+    [official implementation](https://github.com/lamda-bbo/EXPlace).
+    The accessible author implementation uses PPO and explicit structural
+    masks/features. Those ideas inform the review; its reward mixture, tool
+    dependencies, and reported PPA gains are not adopted or reproduced.
+
+56. **GRPO — lower-priority future work: group-relative policy updates.**
+    Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi,
+    Haowei Zhang, Mingchuan Zhang, Y. K. Li, Y. Wu, and Daya Guo,
+    “DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open
+    Language Models,” arXiv:2402.03300v3, 2024; no publisher pagination.
+    [Primary author paper](https://arxiv.org/abs/2402.03300).
+    Introduces GRPO in language-model training. Group-relative normalization
+    supplies no reward contrast when all placement rollouts have equal retained
+    return; this is our applicability analysis, not a paper result on placement.
+
+57. **AWR — independently adapted, offline research only.** Xue Bin Peng,
+    Aviral Kumar, Grace Zhang, and Sergey Levine, “Advantage-Weighted Regression:
+    Simple and Scalable Off-Policy Reinforcement Learning,” arXiv:1910.00177,
+    2019, revised 7 October 2019; no publisher pagination.
+    DOI: **10.48550/arXiv.1910.00177**.
+    [Primary author paper](https://arxiv.org/abs/1910.00177).
+    The atomic placement experiment uses exact counterfactual value regression
+    and gain-weighted coordinate imitation. It does not implement the paper's
+    return estimator or claim faithful AWR reproduction. Source results are not
+    VivaPlace placement measurements.
+
+58. **Self-Imitation Learning — independently adapted, offline research only.**
+    Junhyuk Oh, Yijie Guo, Satinder Singh, and Honglak Lee, “Self-Imitation
+    Learning,” ICML 2018, PMLR 80, pp. 3878–3887.
+    [Primary proceedings](https://proceedings.mlr.press/v80/oh18b.html).
+    Replaying successful actions motivates mode-conditioned imitation of
+    exact-improving atomic placements. The implementation also regresses every
+    scored negative counterfactual, without the paper's actor-critic objective.
+    See the [atomic training protocol](HIERARCHY_EXPERIMENTS.md#atomic-training-fixes-2026-11-27).
+
+59. **GraphGPS — independently adapted architecture, offline research only.**
+    Ladislav Rampášek, Michael Galkin, Vijay Prakash Dwivedi, Anh Tuan Luu,
+    Guy Wolf, and Dominique Beaini, “Recipe for a General, Powerful, Scalable
+    Graph Transformer,” NeurIPS 2022, vol. 35, pp. 14501–14515.
+    DOI: **10.52202/068431-1054**.
+    [Primary proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/5d4834a159f1547b267a05a4e2b7cf5e-Abstract-Conference.html).
+    The cross-net experiment combines the existing local hierarchy encoder,
+    an auxiliary pin/net communication block, and pooled global attention.
+    This follows the local/global design principle, without reproducing GPS
+    or claiming that our retained dense local/global blocks have linear cost.
+
+60. **AllSet — independently adapted hypergraph communication, offline research only.**
+    Eli Chien, Chao Pan, Jianhao Peng, and Olgica Milenkovic, “You are AllSet:
+    A Multiset Function Framework for Hypergraph Neural Networks,” ICLR 2022,
+    unpaginated conference paper, arXiv:2106.13264v4.
+    DOI: **10.48550/arXiv.2106.13264**.
+    [Primary author paper](https://arxiv.org/abs/2106.13264).
+    Learned pin-to-net-to-macro aggregation motivates sparse cross-hierarchy
+    context. Our pin geometry, protected hierarchy, decoder and exact-score
+    training are independent adaptations; the source's node-classification
+    results do not establish placement gains. See the
+    [cross-net experiment](HIERARCHY_EXPERIMENTS.md#cross-net-context-2026-11-27).
+
+<a id="ref-61"></a>
+
+61. **PyTorch compiler API — offline execution probe only.**
+    PyTorch contributors, `torch.compile`, PyTorch 2.4.1 software/API reference
+    (2024); unpaginated, no DOI.
+    [Versioned primary API source and docstring](https://github.com/pytorch/pytorch/blob/v2.4.1/torch/__init__.py),
+    [release](https://github.com/pytorch/pytorch/releases/tag/v2.4.1).
+    The endpoint-pressure probe uses dynamic full-graph compilation of the
+    existing tensor equations. It claims no placement gain or source-reported
+    speedup. The first variant fails API rounding and scalar-index capture;
+    the follow-up keeps API/discrete geometry eager. See the
+    [repair experiment](HIERARCHY_EXPERIMENTS.md#iterative-transformer-repair-2026-11-28-active).
+
+The proposed adaptations and their priorities are recorded in the
+[training methods review](HIERARCHY_EXPERIMENTS.md#training-methods-review-2026-11-27).
+References 42–61 are research context, independent experiments, or future work; none adds a production
+operator or establishes a new VivaPlace score.
 
 ## Project, Evaluator, Data, and Tool Links
 

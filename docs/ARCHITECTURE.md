@@ -1,4 +1,4 @@
-# VivaPlace v2 — Architecture
+# VivaPlace — Architecture and Design Flow
 
 ## Overview
 
@@ -215,6 +215,15 @@ benchmark input
   -> return center coordinates for hard and soft macros
 ```
 
+Final hard checks use shared `hard_api_legal`: float32 lower/upper box corners
+match the evaluator, including finite values and canvas bounds. Hierarchy
+quality alone cannot pass the final audit. An overlapping lower-proxy candidate
+restores the legal audit checkpoint; the pipeline raises if none can be restored.
+This also preserves valid touching boxes whose float64 center-distance test
+disagrees after API rounding. Diagnostic incident-pair checks reuse the same
+geometry on an already legal baseline. No hierarchy limit or ownership gate is
+changed, and the separate placement rollback scoring-cache defect remains open.
+
 The two recursive prototype candidates are an independent, bounded adaptation
 of Re²MaP's recurrent prototyping idea ([reference 28](REFERENCES.md)).
 After ordinary grouped DREAMPlace is legalized, round one freezes one complete
@@ -317,61 +326,70 @@ proxy_cost = wirelength + 0.5 * density + 0.5 * congestion
 Exact proxy guides optimization and evaluator reporting, subject to the
 existing hierarchy and legality contracts. Extra hierarchy compactness does
 not justify a proxy increase. The required structure and constraints are
-documented in [OBJECTIVES.md](OBJECTIVES.md).
+described in the [hierarchy pipeline](#hierarchy-pipeline) below.
 
-The structural objectives that drive the hierarchy flow are documented in
-[OBJECTIVES.md](OBJECTIVES.md). The retired learned-GNN stack is preserved only
-as historical experiment results in [PROGRESS.md](PROGRESS.md); its inference,
-candidate tracing, offline training, artifacts, and dedicated documentation
-are no longer part of the system.
+## Offline hierarchy research
 
-The final ordinary-guard run matches the independently audited cluster-tile
-replay on all 31 placements. The replay improves four designs and leaves 27
-unchanged while preserving legality and the complete hierarchy contract.
-Current validation and maintenance checks are in [PROGRESS.md](PROGRESS.md);
-paired scores, source snapshots, and timing controls are in the
-[algorithm review](../ml_data/algorithm_review/20260909/results.md).
+Production imports no learned hierarchy model. The selected offline policies,
+encoder representation, replay commands, frozen splits, transfer gates and
+rejected trials are documented together in
+[Hierarchy experiments](HIERARCHY_EXPERIMENTS.md). Keep experiment results and
+pending research decisions there rather than duplicating them in this guide.
 
-The graph-tension signal is advisory and applies to structurally eligible large designs. It
-orders decompression/coldspot opportunities but does not change commit gates.
-Direct graph-tension swap ordering remains available through
-`HIER_GRAPH_TENSION_SWAP_WEIGHT`, but defaults to `0.0` after focused tests
-regressed `ibm08` and `ibm10`.
-Swap candidate ranking uses temporary graph-derived masks and soft mask
-penalties whenever a graph mask is available:
+## Flow
 
-```text
-HIER_SWAP_GRAPH_MASK_MAX_EDGES=0
-HIER_SWAP_GRAPH_MASK_PAD_CELLS=1
-HIER_SWAP_GRAPH_MASK_PENALTY_WEIGHT=0.30
-HIER_SWAP_GRAPH_DELTA_WEIGHT=0.0
-HIER_GRAPH_TENSION_CORRIDOR_SAMPLES=9
-HIER_SWAP_GRAPH_FALLBACK_BUDGET_S=2.5
+```mermaid
+flowchart TD
+    A[Benchmark + initial macro locations] --> B[Load PLC]
+    B --> C[Build HierarchyModel from path tags or inferred connectivity<br/>refine a nearly all-covering single flat component<br/>retain one spatial/structural parent/child level]
+    C --> C0[Build persistent location-aware macro graph<br/>membership + shared active edges + live coordinates and bounds]
+    C0 --> D[Classify soft macros as owned or bridge<br/>and calibrate role confidence]
+    D --> E[Run grouped DREAMPlace with synthetic cluster clique nets]
+    E --> F[Cluster-consecutive hard legalization]
+    F --> E1[Exact-prescore seed portfolio + per-component hierarchy contract]
+    E1 --> E2[Repair a one-component mandatory near miss<br/>only if at least 95% source displacement remains]
+    E2 --> G[Default-order safety legalization]
+    G --> H[Soft relocation cleanup]
+    H --> R[Congestion-expanded hard/soft regions]
+    R --> S0[Small-leaf seed assembly<br/>compact hard/owned-soft groups + whole-leaf slot exchanges]
+    S0 --> J[Region-locked hard relocation + soft cleanup<br/>hard-containment prefilter before exact scoring]
+    J --> A1[In-region micro-shift polish<br/>exact-improving winner must preserve complete contract]
+    A1 --> S1[Small-leaf assembly replay after ordinary relief]
+    S1 --> A2{Inferred child confidence >= 0.65<br/>or explicit/retained parent?}
+    A2 -->|Yes| A3[Parent-bounded child relocation<br/>or sibling slot swap; owned softs co-move]
+    A2 -->|No| V
+    A3 --> V[Exact-gated cluster decompression + graph-tension ordering]
+    V --> V1[Adjacent-cluster hard-hard / soft-soft / hard-soft swaps and relocation<br/>transactional ownership transfer + exact density/congestion gate]
+    V1 --> V2{Ownership transferred?}
+    V2 -->|Yes| V3[Rebuild membership, graph adjacency, and regions<br/>then run one same-cluster repair round]
+    V2 -->|No| T
+    V3 --> T[Region-bounded hard-hard / hard-soft / soft-soft swaps<br/>two stable exact prefixes, untouched suffix on demand]
+    T --> T1[Per-round micro-shift replay + audit checkpoint]
+    T1 --> X[Post-swap micro-shift replay; telemetry skips duplicate ordinary post-swap soft pass]
+    X --> C1{Post-soft plateau and spare budget?}
+    C1 -->|Yes| C2[Explicit high-confidence soft-bundle relocation<br/>with final-state exact acceptance]
+    C1 -->|No| X1
+    C2 --> X1{Strong soft repair scheduled?}
+    X1 -->|Yes| X2[Plateau/component-aware strong soft repair<br/>stop after audited weak retained lane]
+    X1 -->|No| L
+    X2 --> L[Coldspot cluster tightening]
+    L --> Z[Post-coldspot micro-shift replay]
+    Z --> Z2{Small-design polish gated?}
+    Z2 -->|Yes| Z3[Low-confidence hierarchy release + exact polish]
+    Z2 -->|No| Z4
+    Z3 --> Z4[Topology-aware internal leaf survivor]
+    Z4 --> Z5[Capacity-safe leaf and routing-only soft relocation<br/>interior/edge voids + exact gate]
+    Z5 --> M[Final hard + rich-vector hierarchy audit + rollback checkpoint]
+    M --> M1[Bounded free-soft density relief<br/>freeze hierarchy + verify float32 proxy gain]
+    M1 --> M2[Bounded joint cluster-tile rearrangement<br/>same leaf/child + fresh float32 exact gain]
+    M2 --> N[Return macro centers]
 ```
-
-These controls are diagnostic/ranking only in default mode; no candidate is
-rejected for violating the mask, and final commit still requires hard legality,
-hierarchy quality, exact proxy gain, and the active audit checks.
-Decompression uses graph-edge stretch, corridor congestion, and weighted
-edge-length deltas to identify its bounded graph-survivor polish candidates.
-Coldspot candidates retain exact-proxy ordering and the ordinary graph-score
-tie-break.
-Decompression always estimates the proposed bbox's free area and neighbor
-blockage before legalization and exact scoring, and logs `feasibility_blocked`
-rejects.
-The graph-survivor path is narrower: for legal,
-hierarchy-safe decompression candidates that miss exact proxy by a small amount
-while improving graph-edge geometry, it exact-scores a tiny hard/soft local
-polish pool around the moved cluster. It commits only if the final candidate
-clears the normal exact-proxy gain and audit gates. Historical score and timing comparisons are retained in
-[PROGRESS.md](PROGRESS.md). They span different hierarchy contracts and search
-schedules and must not be used as interchangeable current baselines.
 
 ## Main Components
 
 | Path | Role |
 |---|---|
-| `src/main.py` | Evaluator entrypoint. Exposes `MacroPlacer`; applies `SEED` only. |
+| `src/main.py` | Evaluator entrypoint. Exposes the local `MacroPlacer` adapter for evaluator class discovery. |
 | `src/utils/constants.py` | All tunable hierarchy constants (see appendix below). |
 | `src/placer/pipeline/macro_placer.py` | Production flow entrypoint; raises if `_hierarchy_floorplan()` cannot run. |
 | `src/placer/pipeline/hierarchy_floorplan.py` | The hierarchy pipeline itself: seed portfolio, region relief, swaps, and coldspot cleanup. |
@@ -1116,40 +1134,11 @@ zero means unlimited for that counter. Revision and worktree fingerprints are
 computed from source; archived-source diagnostics supply their fingerprint
 directly. No environment override is read.
 
-The rejected CUDA overlap/bounds prefilter and graph isolation selector are
-removed. The [GPU graph report](../ml_data/gpu_graphs/20260911/results.md)
-preserves the nine failed workload/design gates; GPU construction/affinity
-kernels, repeated-query probes, and duplicate comparison controls are retired.
-`test/diagnostic/profile_hierarchy_splits.py` retains the promising compiled
-CPU neighbor-sum experiment on captured production split inputs. It requires
-identical partitions and cut ratios and remains outside the production path.
+## Retained performance diagnostics
 
-The physical-net RUDY DREAMPlace wrapper is also retired after adding seed
-runtime without improving the three tested final placements. Its measurements
-remain in the [GPU placement investigation](GPU_PLACEMENT_EXPERIMENTS.md).
-The shared rectangular occupancy helper now lives in the retained
-`replay_gpu_soft_refinement.py`. Fresh baseline capture and backend comparisons
-share `run_dreamplace_cuda_comparison.py --capture-final`; the duplicate
-experimental runner is removed. Soft refinement remains offline.
-Its prerequisite correction removes a stale extra `plc` positional argument
-from seed soft cleanup. DREAMPlace candidates now reach the intended scoring
-and hierarchy selection instead of being discarded by `TypeError`.
-
-The [September 12 refinement comparison](GPU_SOFT_REFINEMENT_20260912.md)
-adds eight-step replay with checkpoints 1/2/4/8 and an isolated guidance variant
-using the existing exact tile-search tail weights. Weights include directional
-capacity and boundary smoothing conversions and stay resident for the short
-block. All variants preserve the same eligible macros and exact/contract gates;
-none enters the production pipeline.
-Independent scalar/tag/truth checks run in spawned CPU processes after all
-timed proposals, and verified results are published only after those checks.
-The diagnostic acceptance path repairs return-precision canvas overhang using
-the existing float32 clamp on eligible soft coordinates only, then rechecks
-validity and the complete contract. Already-valid proposals are unchanged.
-
-Experiments that were tried and not promoted (full recursive bisection,
-cluster-room/bridge-corridor modeling, broad weak-hot region reshape, early
-strong-soft repair, early swap-lite, deterministic hot-cluster coldspot
-selection, learned candidate reordering at full-suite scale) are recorded in
-`PROGRESS.md`, not here — this document describes only the
-active system.
+`test/diagnostic/profile_hierarchy_splits.py` compares compiled CPU neighbor
+sums on captured production split inputs, requiring identical partitions and
+cut ratios. `replay_gpu_soft_refinement.py` replays exact-gated soft proposals;
+`run_dreamplace_cuda_comparison.py --capture-final` captures their inputs and
+compares backends. These remain offline diagnostics. Historical results and
+rejected GPU variants are recorded in [PROGRESS.md](PROGRESS.md).

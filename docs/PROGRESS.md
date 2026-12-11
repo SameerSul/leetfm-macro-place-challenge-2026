@@ -1,10 +1,1390 @@
 # Iteration Progress Log
 
+Offline continuation: the 2,560-draw anchor replay passes 2,256 hashes. The
+16-anchor cap omits 1,151 / 1,844 positive source draws; distinct-source
+allocation recovers only 34 / 99. The next matched trial changes the existing
+anchor limit to the full 128-query batch, with no new architecture, data or
+inference work. The four fits pass all 640 updates and the independent 2,383-hash audit.
+The paired private replay passes 28 API outputs / 416 hashes at means
+1.3448817982774361 / 1.3440150918578537. Learned qualifying ownership proposals
+are 5 / 5, actual retentions 2 / 0. All 70 matched private outputs pass (613 hashes). Strict reused ownership
+validation fails both stronger-prior gates at 1.3483642546615893 /
+1.3482340785340918; gains are -0.00008873134363218682 / 0.0. All 48 outputs,
+1,057 hashes and 224 parent-forward checks pass safety. Later families stop;
+no model is selected. The training-only rank0/K16/K128 diagnosis passes 2,230 hashes / 942 records.
+K128 changes selected query sets in 9 / 27 records but no selected-gain or
+source/query-regret metric. The frozen loss-gradient probe passes 7,680 draw/model comparisons and
+960 batches. At initial heads, unit weighting would increase ranking loss on
+22 / 54 of 160 batches; this is not an Adam-step forecast. A registered
+training-only rule selects shared rank weight 8 (158/160 and 159/160 batches).
+Eight guarded-update checks and all 640 matched updates pass their audits
+(2,383 fit hashes). All 70 matched private outputs pass (628 hashes), with
+11 / 2 qualifying learned ownership proposals and actual retentions 2 / 0.
+Strict reused ownership validation fails both seeds at 1.348360637543228 /
+1.348487217538736 (strongest-prior gains -0.00008511422527091028 /
+-0.00025313900464407624). All 48 outputs, 1,077 hashes and 224 parent-forward
+checks pass safety. The initial runner metadata-guard failure produced no
+native outputs and is preserved; V2 corrected only that assertion and paths.
+No model is selected. A separate priority-output prototype adds 33 parameters;
+28 targeted CPU/CUDA checks and eight real pooled-data guarded comparisons
+pass (2,248 preflight hashes). All 640 schema-10 fit updates and 201 source
+snapshots pass (2,385 fit hashes). The 28-output native/API pair passes
+(433 hashes) at private means 1.3323870115450676 / 1.3479199712809105.
+Qualifying learned ownership proposals are 7 / 3, actual retentions 4 / 0.
+All 70 matched private outputs pass (636 hashes). Strict reused validation
+fails both seeds at 1.3485677667555245 / 1.348405701037092; strongest-prior
+gains are -0.00029224343756739657 / -0.00017162250300017945. All 48 outputs,
+1,077 hashes and 224 parent-forward checks pass safety. Later families stop;
+no checkpoint is selected. The data-only source-unit diagnostic passes 2,261
+producer and 2,262 audit hashes across 2,560 draws; it finds unit-bias inversions in 112 / 112
+draws over 21 / 20 designs. A source-unit ranking objective has 27 passing
+CPU/CUDA checks and eight passing real-data guarded comparisons (2,250
+preflight hashes). All 640 source-unit updates and 201 source snapshots pass
+(2,385 fit hashes). The native/API pair passes 28 outputs / 431 hashes at
+private means 1.3561712454325507 / 1.3440179744205771. Qualifying learned
+ownership proposals are 5 / 5, actual retentions 2 / 0. All 70 matched private
+outputs pass the 637-hash independent audit; fresh-control gains are at least
+0.1333976381 / 0.0775199122. Strict reused ownership validation fails both
+seeds at 1.3485638709056296 / 1.3483735112961588, strongest-prior gains
+-0.00028834758767248836 / -0.00013943276206695998. All 48 outputs, 1,084
+hashes and 224 parent-forward checks pass safety. Later families stop; no
+model is selected. Architecture, data and inference stay unchanged. Original rank1/K16/asinh data, parents and all quality gates stay fixed.
+
+The next registered diagnostic tests one fixed equal-priority average of
+frozen clipped339 and asinh471/rank1 heads on archived training-query scores.
+It runs no neural inference or fitting. Both training support gates fail:
+all-training gain is 0.0000044687 / 0.0003070295, ordinary gain is zero for
+both, but zero / one designs improve over both constituents. All 2,826
+selections replay independently; no ensemble is implemented.
+
+The next training-only diagnostic separates coordinate repair from fixed-tail
+density/congestion approximation using archived labels. Its first preflight
+stops at historical/current source differences before data read; registration
+now verifies historical snapshots and current sources separately. No model or
+feature is selected from these oracle comparisons.
+
+The tail attribution passes all 2,304 selections / 619 audit hashes. At repaired
+coordinates, exact density reduces conditional regret by about 48% / 37%;
+exact congestion reduces it by about 65% / 75%. These are archived-label oracle
+comparisons. A new isolated exact-density input helper passes 18 focused
+checks with unchanged wire/congestion inputs and private O(gridcells) scratch.
+All 384 training states, 20,459 density labels and 768 choices pass the
+941-hash audit; maximum density error is 8.3267e-16. Raw best-gain changes are
+-0.0000083680519227 / +0.0000103503700887, so the feature fails the two-seed
+signal gate and is rejected without fitting. Extra scratch is at most100,000
+bytes; feature-only timing is not whole-rollout latency.
+
+The next training-only paired-choice diagnostic stratifies changed exact-density
+source choices by recorded coordinate repair and repaired-feature oracles. It
+uses frozen outputs/labels only, with no new predictor, fitting or native trial.
+
+The repair-pair audit passes 2,568 pairs / 945 hashes. All seven material
+losses involve repair; fully unrepaired changed pairs have eleven wins and
+zero material losses. The next diagnostic previews the existing repair scales
+using native legality checks only, with candidate scoring disabled. It tests
+unmasked observable pressure signal before any wider feature corpus or fit.
+Both signal gates pass at best-gain changes +0.0000168197990200 /
++0.0000116476477220, with zero candidate score calls. Preview arithmetic takes
+291.50 seconds across384 states. The independent audit passes 1,050 hashes,
+all 20,459 legal targets, 1,152 choices, 512 repeated legality queries and
+eight fresh feature states. A four-snapshot profile now attributes the
+preview cost; these component measurements are not native latency results.
+
+The four-snapshot preview profile passes 1,054 hash/arithmetic audit checks.
+Complete contracts consume 97.06–97.74% of profiled time, chiefly island
+nearest-neighbor calculations. A standalone exact island cache passes17
+focused checks, including400 random reference trials and stable-boundary
+cases. Full384-panel metric/repair equivalence and all eight component ABBA
+cases pass the1,382-hash independent audit:20,578 literal metric dictionaries,
+20,459 API targets and512 independent fresh metric dictionaries. Opposite-order
+cache/full component ratios range0.1262–0.8306; setup is separate, so this is
+not a whole-rollout speed claim. All218 sources are exported unchanged.
+No metric, limit or original source is removed or changed. No model fitting
+or native quality claim follows.
+
+The training-only inventory preserves all 471 original records per seed and
+compares legacy direct queries with native first-legal repair using the verified
+cache. Its 3,030 producer and 3,033 audit hashes pass, covering all 942 source
+records and 384 uncached full-contract samples. Each seed has twelve legacy
+states and 69,159 queries. Of 51,094 local relocations, 14,391 originally illegal
+direct queries become feasible after repair: 8,436 shrink nontrivially and 5,955
+return to baseline. No original positive needs repair. Both seeds reuse the same
+physical floors; original labels remain valid for their direct-target task.
+
+The bounded native-gain study now passes its complete 24-case/1,522-query
+independent API, legality and original full-contract gate. All 4,764 bound file
+hashes reverify, maximum scalar disagreement is 4.44e-16, and each paired seed
+has 105 newly positive repaired moves across all twelve training floors. The
+same physical seed-copy outputs match byte for byte. The failed NumPy-boolean
+serialization attempt and runtime interruption remain archived. Recovery keeps
+the twenty completed native transactions, replays only four unfinished cases,
+and retains the original per-query and independent audit bodies. Seven assembly
+and nine composition fixtures pass; both real native parent assemblies, the
+128/384-query composed certificates and the complete aggregate now pass. The
+interrupted serial run supplies no completion or timing claim.
+
+This admits a full derived native-label refresh. Registered versioned drivers
+change only the gate/combined-row paths and preserve the validated repair,
+scoring, swap/point and pool semantics. Python 3.10 compilation and all 4,778
+registered inputs pass. The producer completes all 69,159 physical queries,
+copying physical rewards into 24 seed records. All 4,779 producer inputs and
+38 output files are reverified. Its producer counts report 953 newly positive
+physical queries and zero lost positives, pending independent confirmation.
+All 471 records per
+seed, unchanged other 459 records, raw pressure inputs and fixed 384/382 pool
+memberships/order stay intact. The complete independent dataset audit remains
+running and mandatory before label-only asinh/K16/rank1 fits from original schema-6 parents.
+All quality gates and sealed tests remain fixed; no model is selected or promoted.
+
 All scores are proxy cost (lower is better).
 Target: beat RePlAce avg of 1.4578.
 
 > Only the first status entry is current production state; all later entries are
 > historical experiment records.
+>
+> **Status (2026-11-30 — offline pressure candidate rejected by reserved synthetic tests):**
+> Production and the original schema-6 parents remain unchanged. The schema-8
+> value head uses **339 states per seed / 48 training designs**; four matched
+> fits complete **640** updates with the parent encoder and coordinate decoder frozen.
+> The common pipeline preserves usable baseline choices, alternates components
+> before owner refills, and closes component proposals after their first retained
+> move or any ownership change. Four-step/64-proposal quotas and all original
+> numeric/protection/0.5% ownership gates remain unchanged.
+>
+> All **180** reused six-arm native/API outputs pass, with **1,389** verified
+> hashes and zero scalar difference. Both seeds beat all five fresh matched
+> parent/equal-update/uniform controls on every fold and preserve the separately
+> verified component/ownership-only operators:
+>
+> | Reused fold | Pressure mean, seed 0 | Pressure mean, seed 1 | Gain over strongest matched control, seeds 0 / 1 |
+> | --- | ---: | ---: | ---: |
+> | Ownership | 1.3482755233 | 1.3484099995 | 0.0006819130 / 0.0011636009 |
+> | Synthetic | 0.8760416139 | 0.8760897276 | 0.0000443897 / 0.0000987786 |
+> | IBM | 1.2287187474 | 1.2287112248 | 0.0000293291 / 0.0000035754 |
+>
+> The **28-output** learned/uniform private screen retains **4 / 3** learned
+> ownership steps at means **1.3633925604 / 1.3692735811**, beating uniform by
+> **0.1673333398 / 0.1595363879**. All seven same-coordinate plain counterparts
+> fail at their actual pre-step floors; all four final original-partition
+> contracts also pass. These are enabling private recoveries, not semantic IP
+> truth, necessary final reassignment or healthy-floor ownership gains.
+>
+> All **12** preserved serial IBM outputs pass independent audits and exact
+> coordinate/trace/counter replay after fixed-work process scheduling changes.
+> One interrupted arm's unwritten timing/call telemetry stays explicitly missing;
+> no timing is inferred from those runs. Nine new offline files are copied
+> byte-for-byte into the canonical diagnostic/test tree, preserving all **124**
+> existing Python files. Full verification passes **494** CPU/CUDA checks;
+> canonical transport adds **46** import/source checks and **three** fresh
+> fully audited CLI runs, including CPU. The CUDA CLI arms exactly replay the
+> staged coordinates, traces and counters. This is a private scoring transaction,
+> not a global repair of the production rollback cache.
+>
+> Source/model selection freezes before opening the ten reserved designs.
+> All **120** six-arm test outputs pass independent scalar, legality, protected
+> role and complete hierarchy checks, with **782** hashes and zero scalar
+> difference. The reserved ownership family passes both seeds, gaining
+> **0.0016704733 / 0.0006230649** over the strongest matched controls. The
+> reserved synthetic family regresses both seeds by **0.0001186433 /
+> 0.0000277828**. The pressure candidate is rejected; its favorable pooled
+> mean does not override the per-family gate. These ten designs are now retests,
+> and fitting or retuning from their results is forbidden. The original
+> schema-6 parents remain selected. New common-pipeline cold timing is unverified;
+> earlier cache measurements cannot establish this operator's performance.
+> Evidence under `ml_data/hierarchy_repair/20261128/`:
+> `endpoint_component_first_common_pipeline_checked.json`,
+> `endpoint_combined_component_first_private_checked.json`,
+> `endpoint_full_overlay_verification_checked.json`, and
+> `endpoint_canonical_transport_checked.json`. The replay command and limits are
+> in [the experiment record](HIERARCHY_EXPERIMENTS.md).
+> Reserved-test evidence: `endpoint_selected_sealed_test_checked_rejection.json`.
+>
+> A training-only follow-up replays the existing rank1 heads with this repaired
+> operator. All **28** native/API outputs and **337** hashes pass: private means
+> **1.3503560215 / 1.3480341001** improve rank0 and retain **4 / 3** ownership
+> steps. Two matched zero-pressure rank1 controls complete **320** new guarded
+> updates; all **54** parent tensors per seed, settings and state orders match,
+> with **1,137** inputs verified. Fresh reused validation rejects rank1 after
+> the ownership fold: seed 0 loses **0.0000853116** to rank0, while seed 1 gains
+> **0.0000305298**. All **32** outputs and **919** hashes pass independent
+> safety/scalar checks; later folds stop. Ten fresh final-test draws freeze
+> before control fitting and stay sealed.
+> Evidence: `endpoint_rank_common_private_checked.json` and
+> `endpoint_rank_common_zero_fit_checked.json`. Neither training gains nor loss
+> select a checkpoint; production and selected parents remain unchanged.
+> A training-only probe finds **21 / 28** private rollout positions per seed
+> absent from the 339-state feedback. This is a measured coverage gap, not a
+> causal explanation of validation loss. New deployment-feedback collection
+> keeps exact individual labels separate from raw joint winner credit; nine
+> focused checks pass. The fourteen-output smoke now passes all API/contracts,
+> 56 fresh native observation/query replays and 753 hashes. It adds **36**
+> unique positions, **1,980** individual-query labels, **144** admitted and
+> **eight** ownership queries, with **2,836** fresh legal-counterfactual scalar
+> checks. Broader collection completes **52** ordinary native/API outputs and
+> **208** raw replays. The combined corpus passes **66** API outputs, **264**
+> native replays and **12,060** literal checks, adding **99** unique positions
+> and **4,835** individual-query labels. Four matched original-parent fits now
+> run on **390 / 387** states, preserving all **339** original states per seed.
+> All **640** updates finish and the fit audit passes **2,159** hashes,
+> exact parent tensor bytes and matched paired orders/settings. A new
+> **28-output** private learned/uniform screen passes all API checks and **341**
+> hashes: means **1.3469507935 / 1.3620803340** improve the 339-state controls
+> and retain **3 / 3** qualifying ownership steps. Reused ownership validation
+> rejects the new-data model: seed 0 loses **0.0005357699** to the frozen
+> 339-state control; seed 1 gains **0.0000152790**. All **32** native/API
+> outputs and **928** hashes pass with zero scalar difference. Later folds stop
+> and ten new tests stay sealed. A read-only training-pool diagnosis now compares
+> both frozen heads and measures feature/target clipping. All **777** training
+> observations and **2,034** hashes pass; **95/101** private-initial admitted
+> targets share the clipped value. A new four-fit ablation changes only existing
+> rank weight 0 to 1 on the expanded corpus, starting from original S6 parents.
+> All **640** updates and **2,170** fit-audit hashes pass, including unchanged
+> parent bytes and identical rank0 state orders/other settings. Its **28-output**
+> private screen passes all **28** native/API outputs and **350** hashes, with
+> means **1.3288485075 / 1.3424036490** and **4 / 3** qualifying ownership
+> steps. Reused ownership validation rejects it: seed 0 loses **0.0001026268**
+> to the frozen control, while seed 1 gains **0.0000605204** against its best
+> control. All **32** API outputs and **939** hashes pass; later folds stop.
+> A read-only query/point coverage probe examines all **264** archived training
+> observations, including records discarded by position-only deduplication.
+> All **2,027** hashes pass; it finds **6,489** omitted distinct query/point
+> labels, including **214** admitted outcomes, across **81 / 84** observations.
+> Recovery and the independent audit complete all **6,489** labels, **214**
+> admitted outcomes and **seven** ownership labels, with **2,168** verified
+> inputs. All **264** source transitions, **66** final positions, **12,060**
+> literal checks and **6,489** scalar pressure comparisons pass. The matched
+> data-only protocol freezes **2,173** inputs and **471 / 471** observations,
+> preserving every existing frame. The full forward-lookup preflight passes all
+> **165** added observations and exact parent-output checks. Four fresh matched
+> **160-update** rank0 fits complete all **640** updates. Independent fit audit
+> passes **2,309** hashes, all **54** parent tensors byte for byte per checkpoint,
+> zero coordinate drift and matched paired settings/orders. The **28-output**
+> private screen completes all **28** API outputs and **350** hashes, with
+> zero scalar difference and **3 / 3** qualifying ownership steps. Seed 0 mean
+> **1.3832597516** regresses by **0.0198671911** against the frozen control;
+> seed 1 mean **1.3581593709** improves by **0.0111142102**. Reject the heads
+> and stop broader validation. The training-only sampler diagnosis verifies
+> **7,680** recorded state draws and **2,191** hashes. The 471 records represent
+> **375 / 374** distinct observed floors; fragmentation changes sampling exposure.
+> This does not establish the cause of native regression. A transient compatible
+> state-pooling helper passes **16** focused tests and a **2,198-hash** corpus
+> audit. All **942** source records and **299,050** rows, targets and actual
+> inputs are preserved in **384 / 382** compatible views. Trained-head full-forward
+> equivalence passes every query and encoder view, with **2,196** input hashes.
+> Four fresh paired fits complete **640** accepted updates; their independent
+> audit passes **2,335** hashes, all **54** inherited tensors per checkpoint,
+> reproduced sampling orders and unchanged settings. All **28** private outputs
+> pass independent scalar/protection/contracts and **369** hashes, with zero
+> scalar difference and **3 / 3** ownership steps. Seed 0 mean **1.3660564751**
+> regresses **0.0026639146**; seed 1 mean **1.3489126683** improves **0.0203609128**.
+> Reject these heads and stop broader validation. Training-only same-record
+> ranking/trace diagnosis follows. Ten new tests stay sealed. Evidence:
+> `endpoint_deployment_sampling_diagnosis_checked.json` and
+> `endpoint_state_pool_corpus_checked.json` and
+> `endpoint_state_pool_private_checked_rejection.json`.
+> The subsequent same-record diagnosis passes **942** records, **12** forward
+> checks and **2,205** hashes. Native-catalog diagnosis then passes **14** exact
+> reference/API outputs and **352** hashes. The main missed transfer is absent
+> because its midpoint ranks third under a two-row nomination limit. A versioned
+> offline owner-refill coverage fix passes **52** focused/related checks,
+> including nonzero CPU/CUDA heads. All **28** materialized/streamed native/API
+> outputs and **379** hashes pass with identical coordinates, full traces,
+> counters and scores. Private means **1.3614485995 / 1.3489126683** beat the
+> frozen339 controls by **0.0019439609 / 0.0203609128**, with **4 / 3** qualifying
+> ownership steps. Streaming retains at most **128** owners, **192** combined
+> rows and **4,615** scratch rows here; family metadata peaks at **418** entries.
+> All **56** primary comparisons (**70** including streamed pairs) pass private
+> gates and **493** hashes. The strict reused ownership fold then completes
+> **48** six-arm native/API outputs and **989** hashes, with zero scalar
+> difference and **224** exact parent-output forward checks. Both seeds beat
+> fresh same-operator parent/zero/uniform controls, but lose to stronger prior
+> controls by **0.0004985222 / 0.0002235636**. Reject the model/operator pair
+> and stop later folds. The raw-gain priority probe passes **942** training
+> records and **2,212** hashes. Its **28** paired outputs (**389** hashes) and
+> **70** private outputs (**543** hashes) pass safety and private quality gates.
+> Strict reused ownership validation rejects both seeds: means
+> **1.3487603478 / 1.3486582882** regress against stronger prior controls by
+> **0.0004848244 / 0.0003240881**. All **48** API outputs, **1,003** hashes and
+> **224** parent-output checks pass. Later folds stop. The next single-change
+> ablation holds the residual head's context columns and gradients at zero,
+> retaining three pressure features and the frozen original transformer. Six
+> CPU/CUDA checks and **2,359** fit-audit hashes pass. All **640** updates,
+> **54** parent tensors per checkpoint and context weight/Adam zeros are verified.
+> Its **28** native/API outputs and **386** hashes pass safety, with exact
+> materialized/streamed coordinates, traces, counts and scores. Private means
+> **1.4139535899 / 1.4244217505** lose to fixed339 controls by
+> **0.0505610295 / 0.0551481694**, with one qualifying ownership move each.
+> Reject the pressure-only residual and stop later controls/folds. The next
+> frozen field diagnostic passes **2,210** hashes, **7,536** mask formulas and
+> **51,810** metric values; no partial correction mask qualifies for native replay.
+> Existing training telemetry shows congestion inputs clipped on about **47%**
+> of private queries. The next single-change ablation uses a fixed asinh pressure
+> input scale, keeping context, labels, target scaling and native gates fixed.
+> Fifteen CPU/CUDA checks and the **2,204**-hash, **299,050**-query input preflight
+> pass with exact NumPy agreement. Clipped wire/density/congestion inputs fall
+> from **12,530 / 3,261 / 55,640** to zero. All **640** updates and **2,359**
+> independent fit-audit hashes pass. Zero controls reproduce prior weights,
+> metrics and Adam, including **140** byte-identical arrays. All **28** paired
+> native/API outputs and **402** hashes pass with zero scalar difference.
+> Private means **1.3404165391 / 1.3567435430** improve over fixed339 controls by
+> **0.0229760214 / 0.0125300381**, with **2 / 6** qualifying ownership moves.
+> Streamed replay is exact and bounded as before. All **70** private outputs and
+> **544** hashes pass the complete matched zero/uniform gate on both seeds.
+> Strict six-arm reused ownership validation rejects both seeds: means
+> **1.3482797767 / 1.3489825939** lose to stronger prior references by
+> **0.0000042533 / 0.0006483938**, despite beating fresh controls. All **48**
+> outputs, **1,021** hashes and **224** parent-forward identity checks pass with
+> zero scalar difference. Later folds stop. Frozen same-record ranking passes
+> **942** observations, **2,219** hashes and **eight** full-head checks, with exact
+> prior-priority replay. Recorded selected gain improves on only one seed.
+> Source/query regret decomposition passes **942** records and **2,225** hashes.
+> Source coverage accounts for **80.5% / 94.0%** of historical regret; query
+> choice accounts for **78.8% / 81.2%** of dense regret. The next single-change
+> trial enables the existing gain-weighted ranking loss on fixed smooth inputs.
+> Its existing unit check and **eight** real-data guarded updates pass with
+> **2,226** hashes, active gradients and unchanged parent bytes/coordinates.
+> Four fresh fits pass all **640** updates and **2,381** audit hashes: parent
+> tensor bytes, coordinates, data/orders and optimizer settings are preserved,
+> with only the registered rank-loss weight changed. All **28** native/API
+> outputs and **405** hashes pass safety and exact streaming. Private means
+> **1.3448817983 / 1.3316427596** improve over fixed339 controls by
+> **0.0185107622 / 0.0376308215**, but **2 / 0** ownership moves fail seed 1's
+> demonstration gate. Later controls/folds stop. A search-only owner-first
+> arbitration passes **18** checks, **28** native/API outputs and **418** hashes,
+> but is inert in retained means and still fails the ownership gate. It is not
+> selected. Independent literal audits pass **353** hashes and **four** reported
+> qualifying seed-1 transfers, including **three** learned-refill proposals.
+> Every candidate passes the original 0.5%/full-contract gate and loses to a
+> larger legal local gain. A new prospective study separates ownership proposal
+> capability from retention, preserving all old decisions and numeric limits.
+> All **70** private outputs and **523** hashes pass fresh matched controls on
+> unchanged component-first rank1 policies. Zero-input means are
+> **1.5535094930 / 1.4984547250**; both uniform controls also lose to the learned
+> heads. Strict reused ownership validation passes seed 1 but fails seed 0:
+> means **1.3483497864 / 1.3482340785**, with strongest-prior gains
+> **-0.0000742631 / +0.0001001216**. All **48** outputs, **1,044** hashes and
+> **224** parent-forward identity checks pass with zero scalar difference.
+> Later folds stop; the model is not selected. A training-only replay checks
+> repeated source units in the existing **16** ranking anchors before another
+> fit. All new-test and current-model cold-timing gates remain required.
+> New tests stay sealed.
+> Native benefit is unproven. No new model is selected; ten new tests stay sealed.
+> Evidence: `endpoint_linear_gain_validation_checked_rejection.json` and
+> `endpoint_pressure_only_pair_checked.json`. Earlier evidence:
+> `endpoint_deployment_state_validation_checked_rejection.json` and
+> `endpoint_deployment_training_rank_checked.json`. Broader quality gates remain.
+> Evidence: `endpoint_common_feedback_private_checked.json`.
+> Combined evidence: `endpoint_deployment_feedback_checked.json`; current fit
+> protocol: `endpoint_deployment_state_fit_protocol.json`.
+>
+> **Status (2026-11-30 — intermediate repair ablations; historical):**
+> Production and the original selected parents are unchanged. Ten reserved tests
+> remain sealed; no new production score or speed is claimed.
+>
+> The six-run phase hybrid isolates successive-refinement interaction: seed 0's
+> first-only and later-only changes improve final proxy by **0.0000537851 /
+> 0.0000875410**, while their combination regresses. All six API outputs and
+> **1,223** hashes pass; seed 1 stays unchanged. Limiting component refinement
+> to one retained move passes the six-output smoke and **1,225** hashes; its
+> all three reused folds now pass both seeds. All **60** native/API outputs,
+> **732** hashes and **211** source snapshots pass with zero scalar difference.
+> IBM means **1.2287187474 / 1.2287112248** improve the same pressure weights by
+> **0.0000303706 / 0.0000018659**. These are incremental operator comparisons;
+> a fully matched new parent/operator comparison is still required.
+> A separate ownership-only refill preserves all usable baseline choices,
+> original RNG/tested history and the actual proposal cap. Its **28** learned
+> and matched-uniform private outputs pass with zero scalar difference. Learned
+> means **1.3651334214 / 1.3692939025** beat uniform by **0.1310383418 /
+> 0.1688035838** and retain **4 / 3** transfers. Every one of those seven steps
+> rejects its same-coordinate plain counterpart on its actual pre-step floor;
+> all four final placements also pass the original partition. These remain
+> training-private recoveries, not necessary final reassignments or semantic IP
+> truth. All **180** fresh six-arm validation outputs, **1,024** hashes and six
+> seed/fold gates pass independent audits. Every coordinate file replays its
+> original model/control baseline; this validates healthy-floor nonregression,
+> while the new ownership behavior remains a private-recovery result. A combined
+> prototype first failed seed 1: component proposals displaced a profitable
+> ownership repair. Its four projected gains were positive despite negative
+> exact gains. Closing component proposals after either their first retained
+> move or any ownership change passes all **28** learned/uniform private API
+> outputs with zero scalar difference. Learned means **1.3633925604 /
+> 1.3692735811** retain **4 / 3** ownership steps and beat uniform by
+> **0.1673333398 / 0.1595363879**. Fully matched six-arm combined validation
+> then rejects seed 1: its ownership-fold mean **1.3485773090** regresses the
+> separate component operator by **0.0001673095**, despite beating all fresh
+> parent/equal-update/uniform controls. All **48** outputs and **736** hashes
+> pass independent API audits; later folds stop. Four losing owner refills
+> displace a profitable fourth-ranked component on the failing first floor.
+> Component-first alternation preserves all **14** learned private coordinate
+> files and passes the **28-output** learned/uniform gate. Its first fully
+> matched fold passes both seeds and exactly matches the separate component
+> operator's means. Both ownership/synthetic folds now pass **120** independent
+> API outputs and **933** hashes. IBM continues with at most four independent
+> model-arm processes and identical fixed work; all **12** preserved serial
+> outputs pass API audits and exact coordinate/trace/counter replay. One
+> interrupted arm's unwritten timing/call telemetry remains explicitly missing.
+> Portable schema-8
+> loading plus streamed selection passes **11 + 19** focused checks and **14**
+> native/API coordinate/trace/counter replays (**384 hashes**). Two fresh CLI
+> arms also match with full audits (**213 hashes**); their concurrent timings
+> are not interpreted. Full canonical verification with the isolated additions
+> passes **494 checks** on CPU/CUDA and **208** source hashes. No common
+> pipeline is selected; ten tests remain sealed.
+>
+> Four residual-head fits use **339 states per seed / 48 training designs** and
+> complete **640** accepted updates with zero coordinate drift and unchanged
+> parent bytes (**1,129 hashes**). Both pressure seeds beat every matched control
+> on all three reused native folds:
+>
+> | Fold | Pressure mean, seed 0 | Pressure mean, seed 1 | Gain over strongest control, seeds 0 / 1 |
+> | --- | ---: | ---: | ---: |
+> | Ownership validation | 1.3482956383 | 1.3490079492 | 0.0007285369 / 0.0005681504 |
+> | Synthetic validation | 0.8760416139 | 0.8760897276 | 0.0000443897 / 0.0000987786 |
+> | IBM validation | 1.2287491180 | 1.2287130907 | 0.0000821788 / 0.0000450698 |
+>
+> All **180 outputs / 60 bitwise parent-control replays / 1,574 hashes** pass
+> independent fresh scalar, legality, protected-role/bundle, ancestry and complete
+> original-numeric/revised-contract checks, with **zero** scalar difference.
+> Evidence: `endpoint_history_checked_native.json` under
+> `ml_data/hierarchy_repair/20261128/`.
+>
+> All **84 private recovery outputs** also pass independent V2 checks with zero
+> scalar difference. V2 fixes only a staged-pickle reader mismatch; no native
+> output is rerun and no gate changes. Pressure means are **1.3792187457 /
+> 1.3931786391**, versus parent **1.4879439330 / 1.4948102337**. Both pressure
+> seeds retain **zero ownership changes**; original learned parents retain one each.
+> Across all 14 pressure initial states, both seeds miss the same two known
+> one-step gains **0.4057743179 / 0.1819993925**, exceeding full recovery gains
+> **0.3661393908 / 0.1705993054** (seed 0) and **0.3468024432 / 0.1187256209**
+> (seed 1). Their query IDs are absent from the first 64 scored proposals.
+> These are training-only recoveries, not source-floor or generalization gains.
+>
+> Cold ABBA uses two cases fixed before fitting, with **223 frozen inputs**.
+> All four XL arms pass full independent checks. Materialized times are
+> **2,444.2700s / 2,483.1851s**; streamed times are **543.5951s / 551.7081s**.
+> Both opposite-order time ratios pass: **0.2224 / 0.2222**. Peak RSS ratios
+> also pass: **0.6603 / 0.6590**, with identical coordinate bytes, full traces,
+> exact counters and fresh scores. Evidence: `endpoint_cache_isolated/cache_xl_checked.json`.
+> IBM10 also passes: materialized **182.6198s / 182.8824s**, streamed
+> **69.9134s / 76.3195s**, opposite-order time ratios **0.3828 / 0.4173**.
+> All eight outputs, original numeric/revised contracts and 223 frozen inputs
+> independently pass. Evidence: `endpoint_cache_cold_abba_checked.json`.
+> This clears the registered combined offline execution gate; it is not a
+> cache-only, GPU-utilization, generalization or production speed claim.
+>
+> The completed proposal replay reproduces all **84** first-selection pools and
+> checks **606** action/model pairs. Each pressure seed has **37** known ownership
+> actions in the base pool, **23** refined and **34** not refined; no known base
+> destination is omitted. Both strongest missed queries are refined but lose
+> final source ranking. Four native-point counterfactuals, with four saved-point
+> controls, pass unchanged gates and independent scalar checks (maximum
+> difference **1.33e-15**). Their actual native gains are **0.4053463887 /
+> 0.1835835370** (seed 0), **0.4097765827 / 0.1825087992** (seed 1); all four
+> exceed the corresponding full four-step recovery. This proves a ranking miss
+> for these queries, without counting oracle counterfactuals as learned transfers.
+> Evidence: `endpoint_native_pool_checked.json`.
+>
+> The frozen-head ranking-loss follow-up completes **320** accepted updates,
+> preserves all **54 parent tensors per seed byte for byte**, and matches the
+> control state order (**1,137 hashes**). Private means improve to **1.3665121200 /
+> 1.3584246665**, but both seeds still retain **zero** ownership changes. All
+> **14** independent API outputs and **1,201 hashes** pass with zero scalar
+> difference. It fails the predeclared ownership screen; no reused validation
+> sweep is launched. Evidence: `endpoint_history_priority_checked_rejection.json`.
+>
+> Eight further same-source probes reproduce their native pools and find every
+> top-ranked ownership query **illegal**. Known admitted modes rank **fourth to
+> sixth within ownership**, so a quota-only fix is unsupported. Evidence:
+> `endpoint_operation_rank_checked.json`. The hard-negative follow-up also
+> completes **320** accepted updates and preserves all parent bytes (**1,139
+> hashes**). Mining scores **450,634 / 623,804** queries and replaces **1,624 /
+> 2,280** negatives. Its private means are **1.3792187457 / 1.3924231646**, still
+> with **zero** ownership changes in either seed. All **14** API outputs and
+> **1,201** hashes pass with zero scalar difference; the predeclared ownership
+> screen rejects it before reused validation. No failed model initializes fitting.
+>
+> The two investigated bad modes are already labeled illegal and also fail the
+> hard-geometry predicate at their saved points. A new offline CPU filter now
+> screens hard boxes **after unchanged refinement**, before final selection.
+> It preserves all local-repair candidates and every final native/API gate.
+> Seven focused tests pass against actual proposal formation and float32 boxes,
+> including swaps, rigid units, fixed obstacles, boundary ULPs and local repair.
+> All **14** geometry-only outputs and **304** hashes pass with zero scalar
+> difference. Means are **1.3792187457 / 1.3751314419**, but ownership stays
+> **0 / 0**, so that screen also fails. A four-frame, eight-counterfactual replay
+> finds two legal ownership alternatives with greater gain than the selected
+> same-source plain moves. The one-query-per-source selector excludes them.
+> The next fixed-head screen allows separate plain/ownership alternatives in the
+> greedy share, preserves distinct-source coverage, and caps actual proposals at
+> **min(64, available sources)**. Checks on 13/37/100-source catalogs preserve
+> baseline queries, RNG and tested sets when ownership alternatives are absent.
+> No ownership quota, new fitting or relaxed gate is used. This screen passes
+> all **14** learned API outputs and **317** hashes with zero scalar difference.
+> Each seed retains **two** qualifying ownership steps in one private state and
+> one final **soft** reassignment. Means **1.3712175170 / 1.3736141826** beat the
+> stronger control by **0.0080012287 / 0.0015172593**. Evidence:
+> `endpoint_operation_learned_checked.json`. The matched uniform control also
+> passes all **14** API outputs and **321** hashes: means **1.5026906371 /
+> 1.5046218292** lose to learned by **0.1314731201 / 0.1310076465**. The combined
+> **28-output** private gate passes. The first reused ownership fold then rejects
+> this selector: seed 0 regresses **0.0000855519**, while seed 1 gains
+> **0.0010884482**. All **16** API outputs and **617** hashes pass; synthetic/IBM
+> folds are skipped. Evidence: `endpoint_operation_validation_checked_rejection.json`.
+> The loss is concentrated in a design whose profitable baseline swap disappears
+> from the first pool. A narrower refill prototype now preserves every usable
+> original choice and replaces only hard-invalid, unrepairable slots, without
+> increasing the actual proposal count. Identity/RNG and preservation checks pass
+> for both shortlist modes on 13/37/100 sources. All **14** refill API outputs
+> and **323** hashes pass; both seeds retain two ownership steps. Means
+> **1.3719492253 / 1.3725342123** fail the strongest private mean gate in seed 0
+> by **0.0007317083**. Counting only submitted native queries toward later
+> coverage also rejects: all **14** final coordinate files are byte-identical
+> to the preceding refill, with **328** verified API-input hashes and zero
+> scalar difference. The two retained owned swaps do not establish joint-action
+> necessity: a hard move followed by a plain soft move reaches the same joint
+> score in both seeds. Both final outputs also pass the original partition's
+> contract. Evidence: `endpoint_refill_native_tested_checked_rejection.json`
+> and `endpoint_owned_swap_checked.json`. Private transfers alone therefore
+> establish neither necessary ownership changes nor generalization.
+> The broader retained-action audit replays all **30** pressure-head placements
+> byte-for-byte and checks **24** swaps / **48** complete-unit target subsets.
+> **19** swaps admit neither single-unit target movement; **3** have a single
+> target subset at least as good as the joint move. Both seeds exhibit useful
+> two-unit coordination. Evidence: `endpoint_retained_swaps_checked.json`.
+> A bounded component-refill screen preserves every usable baseline choice and
+> the original actual proposal count, but both seeds return byte-identical
+> baseline placements. All **6** API outputs / **1,204** hashes pass; adding
+> **16 / 13** exact scores buys no quality. The same-input diagnosis checks
+> **26** components and finds seed 0's better move ranked **8th** for **5** slots;
+> seed 1 has no component better than its selected swap. A projected-gain ordering
+> follow-up improves the first step but loses **0.0003274324** at the end of seed
+> 0's four-step rollout; seed 1 is unchanged. It is rejected, with independent
+> API verification complete: all **6** outputs / **1,218** input hashes pass,
+> including two bitwise baseline and two bitwise uniform replays. Local candidate
+> gain cannot establish rollout gain. No jobs remain running.
+> Ten reserved tests remain sealed; there is no selection or production claim.
+> Static source review shows **57 of 94** known ownership labels need non-midpoint
+> refinement (**57 of 60 relocations**). Base ownership relocations emit mode 12;
+> only two cross-group rows per source expand to other modes. Refinement remains
+> a separate coverage gap, but it does not explain the two strongest misses.
+> Stored labels further show **8 of 11** profitable relocation source/destination
+> groups have inadmissible midpoints, covering **41** positive actions. One missed
+> group's centre is recorded as illegal while another mode gains **0.4057743179**.
+> This is a pointwise/destination-target mismatch in the saved examples; it does
+> not replace the completed native-point checks above.
+>
+> The sparse CPU cache passes nine focused checks, **391 states / 87,268 queries**,
+> **133,024** earlier policy query/model pairs, all **678 state/model / 287,726
+> query/model** new-head comparisons, and the full **3,902,602-row XL catalogue**.
+> New-head outputs have zero numeric difference; maximum XL routing-feature difference is
+> **1.04e-17**. Historical preparation checks **280 records / 154,702 queries** and
+> **17,920** scalar feature samples. Its **560-gain** audit has maximum difference
+> **3.55e-15**; it does not certify every label or repair the global rollback cache.
+>
+> The training-only joint probe admits **46 / 6,256** proposals (**1,153 legal**)
+> across 391 states; six beat stored atomic-pool oracles. Its two native witnesses
+> have equal or better improving single-unit subsets. Learned equal-budget joint
+> gains and qualifying joint ownership remain unproven. The complete six-part
+> repair goal remains active. The **124 previous Python files** are unchanged;
+> the offline geometry utility and its verification file are new.
+
+---
+
+> **Status (2026-11-29 — preceding 199-state pressure calibration; historical):**
+> Four fits complete 640 guarded updates and 180 native outputs. Both seeds pass
+> reused ownership/synthetic folds, but IBM seed 1 fails: **1.2288669112** versus
+> parent **1.2287581605** (seed 0: **1.2288253532**). No checkpoint is selected.
+> All 180 outputs, 60 bitwise parent/control replays and 1,333 hashes independently
+> pass with zero scalar difference and complete contracts. The 398-observation
+> training-pool/component check reproduces every existing-priority metric and
+> supports no simple priority rewrite. Five qualifying ownership queries per seed
+> are selected on recorded private pools, but native ownership remains zero and
+> exact undo is stronger. Historical-data omission motivates the next data-scope
+> trial; its later gains do not by themselves establish sole causality.
+
+---
+
+> **Status (2026-11-29 — repair iteration record; historical):**
+> The repair protocol preserves all six identified requirements and the **0.5%**
+> ownership gate. Both retained atomic seeds complete training-only recorded-pool
+> ranking probes over **228 observations** each. Equal-design mean selected
+> admitted gains are **0.0000639755 / 0.0000704614**, below fixed-seed uniform
+> controls **0.0000682425 / 0.0000720675**. These are fixed recorded coordinates,
+> not native rollout improvements or fresh holdout results. A new matched
+> **160-update** head-continuation trial tests admitted-gain ranking of the actual
+> atomic priority, with a frozen encoder and the original two-seed native gates.
+> It is **dropped**: native means **1.2287925148 / 1.2289137628** compare with
+> frozen **1.2288476474 / 1.2287581605** and matched head continuations
+> **1.2288739448 / 1.2287870631**. Seed 1 regresses; both original parents stay
+> selected. All **30 native outputs** pass scalar, fixed, legality and complete
+> contracts, and archived sources/inputs/models verify.
+> Independent preparation freezes **12/6/6** new training/validation/reserved-test
+> synthetic instances; all **24 netlists / 48 input hashes** verify. All **18
+> usable baselines** and **24 training outputs** pass independent native and
+> complete-contract checks. Each seed queries **2,048** proposals, finding
+> **10 / 6** positives but zero eligible ownership-transfer units. The reserved
+> test split stays unopened. Empty tested-set filtering is removed: **eight
+> paired native replays preserve every coordinate**, with whole four-scan replay
+> time **5.6377 → 5.3605 s** on IBM06 and **30.0551 → 28.0050 s** on IBM10.
+> These are offline replay measurements, not production placement speed claims.
+> A generated validation floor exposes a missing hard-legality term in the
+> final audit; the correction restores a legal **0.9852871702** checkpoint
+> instead of retaining an overlapping **0.9847477** candidate. Shared float32
+> box checks also resolve internal center-distance disagreement after API
+> rounding. The failed floor and fresh IBM06/IBM10 production smokes all pass
+> legality and complete contracts at **0.9852871702 / 1.2180117248 /
+> 1.1999351417**. These are unpaired ordinary-guard smokes, not quality gains.
+> The **408-check verification suite** passes, including the admitted-gain
+> target check and all **40 streaming cases** after source-run reduction.
+> No learned model enters production and
+> the `_last_pos_cache` defect remains open. Last measured full production IBM
+> mean is **1.2059280983**, 17/17 valid; no new full-sweep average is claimed.
+> All six repair requirements remain active.
+> The fixed six-draw training-only pilot finds eligible hard/soft transfer units
+> on **two** floors. Both retained seeds complete six exploratory episodes with
+> **7 / 4** positive labels but zero admitted transfers; all twelve native outputs
+> pass. Bounded coordinated search is **dropped**: means **1.1290830423 /
+> 1.1289972684** lose to extra-atomic controls **1.1288013283 / 1.1289484879**.
+> All **24 native outputs** pass; none of **768** extra compound/cycle proposals
+> is admitted. A further training-only scan of every eligible swap and all 25
+> relocation cell centers finds **8,427 proposals / 4,890 legal / zero positive
+> gains**, including gains below the 0.5% threshold. All six final outputs pass.
+> This bounds the tested oracle pool; it does not prove continuous optimality.
+> A default IBM06 replay before/after the transaction refactor preserves every
+> coordinate, trace and exact-score count. The full-policy data-only trial adds
+> eighteen independent training floors and freezes all four 160-update fits
+> before first opening six validation floors. Its **48 native outputs** all
+> pass, and both data variants beat their learned parents and matched controls,
+> but means **0.8762643993 / 0.8762577096** lose to uniform **0.8761764214 /
+> 0.8761885062**, so the trial is **dropped**. Those validation floors are now
+> reused; the six reserved test instances remain sealed.
+> A bounded streaming selector preserves full pool order, points, RNG and native
+> traces. Initial CPU/CUDA XL pairs lower peak RSS to **60.9% / 65.5%** of their
+> controls, with identical coordinates and exact work. First timings are
+> contended. Serial XL ABBA rejects cached streaming v2 (ratios **0.9961 /
+> 1.1132**, median **1.0527**). The v3 follow-up skips discarded swap-coordinate
+> work and reduces source runs while preserving exact priorities/points. It
+> passes XL (ratios **0.8151 / 0.8130**) but fails IBM10 (**1.5762 / 0.8418**),
+> so it is **dropped from adoption**; all eight native outputs and full traces
+> match. A training-only gain-saturation
+> probe changes no selected gain in either seed and rejects that explanation.
+> Declared-source misses account for **74.55% / 78.66%** of recorded oracle
+> regret; this does not establish continuous-action or all-touched-unit coverage.
+> Original model weights remain selected, and streaming is not adopted. The
+> subsequent admitted-gain regression trial accepts **640/640 updates** and
+> verifies all **48 native outputs**, but is also **dropped**. Means
+> **0.8762900960 / 0.8762977277** lose to matched signed-gain controls
+> **0.8762643993 / 0.8762577096** and the same uniform references. Both signed
+> controls reproduce archived weights and Adam states bitwise. Validation is
+> reused; reserved tests stay sealed. The simple target change does not resolve
+> the ranking issue. No model or inference path is promoted.
+> The matched follow-up scores **300 training observations per arm and seed**:
+> selected gain falls in seed 0 but rises in seed 1 under the rejected target,
+> while both native means regress. Frozen actor/scorer cross-replays now test
+> coordinate and selection effects separately under the same native contracts;
+> unchanged pairings must replay the original traces and coordinates bitwise.
+> All **48 cross-replay outputs** pass and all **24 diagonal outputs** match
+> bitwise. The rejected scorer worsens both seed means under either decoder;
+> the newer decoder is nonregressing. A registered full-policy priority-ranking
+> trial now tests the existing gain-weighted loss on identical forty-design
+> feedback. It fits two candidates from original parents and reuses verified
+> signed controls strictly as references: **320 new / 320 reused updates**.
+> The completed full-policy trial is also **dropped**: means **0.8762750469 /
+> 0.8763120992** lose to matched signed and uniform controls. All **320 fresh
+> updates** accept, both full encoders change, and ranking has signal in
+> **155 / 157** updates. All **48 native outputs** pass; all **36 reference
+> traces/counters/scores** replay, and source/input/checkpoint hashes verify.
+> The reused IBM stage does not run. These failures motivate measuring legal
+> private training-state ownership recoveries under unchanged roles, contracts
+> and the **0.005** gate before another fitting change. Existing independent
+> netlist counts remain unchanged. Original parents stay selected and the
+> six reserved test instances stay sealed.
+> The completed training-only recovery probe finds **two ownership-enabled
+> labels** on one private state, with fresh gains **4.1666% / 1.8872%** under the
+> unchanged **0.5%** gate. It scores **2,150 local perturbations / 8,429 private
+> queries** and creates two states on existing netlists. Both lose to undo, so
+> source coordinates remain unchanged. All **twelve native output audits**
+> pass, including independent ownership commits with revised captures, original
+> numeric limits, ancestry, confidence, bridge roles and bundles preserved.
+> Stale old-leaf flags are false for the two counterfactual commits; correct
+> revised contracts pass. A bug in the new scalar checker is fixed by using
+> fresh unpatched PLC contexts; the production rollback-cache defect remains
+> open. Two valid labels do not establish learned reassignment or generalization.
+> No model is trained or selected; broader independent recovery coverage is next.
+> The follow-up freezes **16** independent draws (**8/4/4** training/validation/
+> sealed test), half with fixed obstacles. It retains the existing 32-hard
+> synthetic regime, captures only twelve usable baselines and collects recovery
+> feedback only on training draws. All twelve baselines pass independent native
+> and complete-contract audits with identical coordinates; fingerprints verify.
+> The eight-design recovery scan completes **11,700 local / 37,327 private
+> queries**, producing five states and **92 distinct ownership outcomes on four
+> netlists** (one with fixed obstacles). **76** need reassignment under original
+> ownership/regions; **16** are redundant. All **92 native commits / 122 total
+> audit outputs** pass with original numeric limits, protected metadata and
+> immutable observations. None beats undo; all oracle outputs preserve source
+> coordinates. The prior two labels bring the recovery corpus to **94 ownership
+> outcomes on five netlists / seven states**. These measurements alone select
+> no model or quality gain. A matched **48-design**, four-fit trial is registered: only the
+> variant adds those seven states; original parents initialize every fit and
+> all ten reserved tests stay sealed.
+> Frozen-parent collection verifies **sixteen** more native outputs, with two
+> ordinary positives and zero ownership positives per seed. The four-fit trial
+> completes **640/640 accepted updates** after eight data-boundary checks and
+> all **355** verification checks pass. Both data variants are **dropped**:
+> means **1.349614656381 / 1.349596702232** improve matched **1.349746142226 /
+> 1.349745563183** and uniform **1.349881782159 / 1.349871112188**, but lose to
+> original parents **1.349603160036 / 1.349576099617**. All **32 native outputs**
+> pass; **118 source / 206 input** hashes verify. Both seeds sample all seven
+> private states and **720 / 568** ownership-positive rows, but native validation
+> commits no ownership changes. Known private-pool selected gain improves to
+> **0.1707153836** in both seeds; all top-32 score prefixes still lack positives.
+> The frozen actor/scorer counterfactual verifies **32** further native outputs
+> and **16 bitwise diagonals**; restoring either original block alone does not
+> repair parent quality. The four new validation draws are now reused, later
+> trial folds do not run, all ten reserved tests stay sealed, and original
+> parents remain selected. No production promotion or new full-sweep mean is claimed.
+> Conditional training-pool diagnosis reproduces the recorded gains and finds
+> unchanged ranked-part gain **0.0174855998** in every arm/seed; all increased
+> selected gain comes from coverage and nonownership undo. No ownership-positive
+> query is selected. Only **48/224 / 59/224** final top nonadmitted rows were
+> sampled during fitting, despite **720 / 568** ownership-positive row visits.
+> A registered matched trial now tests deterministic targeted negatives while
+> preserving positive rows, RNG draws, losses, batch/update/native budgets and
+> original-parent initialization. The option defaults off; 23 focused checks
+> pass. All **370** verification checks and CPU/CUDA real-feedback default-off
+> equivalence pass, including bitwise weights, Adam and RNG. The two fresh fits
+> complete **320/320 accepted updates** with **2,306 / 2,158** replaced negatives.
+> The trial is **dropped**: means **1.349614555746 / 1.349595285999** improve
+> uniform-negative controls by only **0.0000001006 / 0.0000014162** and still
+> lose to both original parents. All **32 native outputs** pass; **24 reference
+> outputs** replay bitwise and **118 source / 213 input** hashes verify.
+> Private-pool selected gain, ranked-part gain and zero ownership credit stay
+> unchanged. Default sampling stays off. A subsequent frozen training-only
+> incident-net centroid interaction ranks known private coordinates at selected
+> gain **0.2773610897**, including ownership **0.0652964718**, against learned
+> **0.1707153836 / 0**. This is a deterministic known-pool diagnostic, with no
+> fitting, native validation or new selected model. Original parents and all
+> ten sealed synthetic tests remain protected; all six repair requirements stay active.
+> The registered next native trial keeps original parent decoders frozen and
+> compares learned priority, incident-net centroid release, and their fixed
+> unit-weight sum. Each has its own uniform proposer control, since priorities
+> also choose destination refinement. Eight new CPU/CUDA checks and all 378
+> verification checks pass. The isolated EDA/visualizer suites pass 32 checks
+> with one skip; the first combined invocation exposed subprocess import-path
+> and inherited deterministic-CUDA settings. Both seeds
+> must beat parent and relevant uniform controls at every reused validation
+> stage under the same four-step / 64-query budget. The trial completes **180
+> native outputs**, with **16 archived reference outputs** bitwise identical.
+> Both synthetic folds pass both seeds, but the IBM gate drops both rules.
+> Centroid-only means **1.228874904229 / 1.228863645252** regress; combined
+> means **1.228814069445 / 1.228892350536** fail seed 1 against original parent
+> **1.228758160527**. All **119 source / 85 input** hashes verify. No weights
+> change and all ten reserved tests stay sealed. The **664-observation** ordinary
+> training-only probe lowers missed-source regret with centroid context, but
+> increases within-source query regret. Its fixed combined rule still loses to
+> uniform on recorded points. All **119 source / 170 input** hashes verify;
+> these are ranking diagnostics, not native or independent learning gains.
+> Original parents remain selected; all six repair requirements remain active.
+> Independent audits of all **180 saved float32 outputs** pass with exactly
+> matching scores and unchanged selection, roles, bundles, ancestry and numeric
+> limits. In the combined rule's second IBM seed, wirelength reduction
+> **0.0001182676** is outweighed by added half-congestion **0.0002509267**.
+> This is an objective tradeoff, not a retained feature or speed result. The
+> next training-only diagnosis measures raw-versus-repaired endpoint effects;
+> no label bug, deployable repair oracle or new model is established.
+> The endpoint probe is now registered on the same **48-design** ordinary
+> training feedback. It compares raw/repaired centroid scores with matched
+> oracle-legality controls, preserves exact swap endpoints and requires raw
+> ranking to reproduce. Four new boundary/semantics checks and all **382**
+> verification checks pass. No fitting, archive mutation or production change.
+> The completed repair probe changes no selected gain or within-source regret.
+> Coverage analysis finds **320/332** observations per seed with one query per
+> source. All measured within-source regret is in eight unchanged-endpoint
+> catalogs; repair does not explain that measured gap. The next registered
+> teacher comparison pairs wide and dense local-query panels on the same
+> recorded states at matching mode/row quotas, preserves all original rows and
+> trajectories, and independently checks scalar component labels. Its full
+> cohort is all **48** ordinary training designs, after a two-floor smoke.
+> Eight new panel/merge tests and all **390** verification checks pass.
+> The smoke completes **2,048** new panel queries and independently verifies
+> **2,037** legal labels, preserving four original trajectories bitwise. Wide /
+> dense panels have **9 / 5** admitted rows; this does not select a model. Full
+> collection keeps exact component labels, all legal API/complete contracts,
+> and independent scalar checks for every admission plus a fixed negative sample.
+> The registered matched trial preserves original rows/states and uses a shared
+> state schedule for four fresh **160-update** fits. Default-off CPU/CUDA
+> metrics, weights, Adam and sampler RNG match bitwise. All **400** checks pass.
+> Original staged gates and all ten sealed tests remain protected; no new
+> model or production behavior is selected.
+> The first teacher's three completed designs pass the real paired-data
+> loader with one existing recovery state: **40** baseline observations and
+> all original rows/trajectory fields are preserved. Dense panels supply
+> multiple legal endpoints in **94/96** source selections, with distinct
+> clipped targets in **84/96**. These partial coverage checks do not establish
+> a policy gain; full collection, fitting and staged validation remain pending.
+> A training-only XL profile identifies 2,686,320 scalar tensor reads per API
+> audit. The original full attempt is stopped before fitting after 78 panels /
+> 4,992 queries and nine complete seed/design pairs; its outputs stay archived.
+> The existing complete float32 pair checker matches the scalar validator on
+> 1,600 edge cases and the 820-hard XL capture. Component checks take
+> 2.3020/2.2896 seconds versus 0.0186/0.0167 seconds; no whole-rollout speed is
+> claimed. The collector now checks all hard indices with that helper, keeping
+> full scalar baseline/final audits. All 408 verification checks pass. A fresh
+> smoke reproduces all eight saved transitions, every feedback field, coordinate
+> and audit bitwise. Replacement full collection is running ahead of the
+> unchanged matched four-fit trial; no new quality result is available yet.
+> Three completed training designs additionally match the preserved attempt
+> bitwise across 24 transitions / 1,536 added rows, coordinates and audits.
+> The extended comparison passes all nine shared completed designs: 72
+> transitions / 4,608 added rows and full coordinate/audit equality. The
+> replacement completes all 48 designs for seed 0. Its complete real-loader
+> audit verifies 339 observations per arm, preserved original fields, identical
+> state order/observations, matched mode quotas and all 626 input hashes.
+> Both arms add 10,272 queries. Dense sampling has multiple legal endpoints in
+> 1,259/1,284 source selections and distinct clipped targets in 1,189; these are
+> coverage counts, not independent examples or model-quality gains. Both seeds
+> now complete: 41,088 queries / 40,906 legal / 577 admitted labels and 6,702
+> independent scalar references. All 96 source trajectories replay bitwise.
+> Independent row/artifact checks verify 475 input/source and 385 output hashes.
+> Seed 1 supplies distinct clipped targets in 1,186/1,284 dense source selections.
+> Both-bank fitting preflight passes and all 640 updates accept with matching
+> per-seed state order. Dense means **1.349612319768 / 1.349759222775** lose to
+> parents **1.349603160036 / 1.349576099617**; the trial is **dropped**. Wide
+> controls score **1.349904653806 / 1.349743923265**, so dense grouping is not
+> repeatably better there either. All encoder/global/coordinate/value parts
+> change; all 32 independent saved-float32 audits pass with exact scores,
+> complete contracts and 16 bitwise reference replays. All 1,015 audit hashes
+> verify. No ownership transfer is retained; later folds stay closed. Frozen
+> parent/dense actor-scorer cross-replay completes **32** independently audited
+> outputs, **16** bitwise diagonals and **243** verified audit hashes, with exact
+> scalar scores. The dense scorer with the original proposer worsens both means
+> to **1.349748351348 / 1.349746223369**. Proposer-only means
+> **1.349638265865 / 1.349533686599** give mixed results; subsequent state and
+> selection interactions are included. The frozen common-pool probe checks
+> **384 training observations / 226 input hashes**. Dense clipped gain error falls
+> about **27%** in both seeds, while budgeted selection changes are mixed.
+> Repaired-endpoint oracle gains change by **+0.000001526228 /
+> -0.000001944600**; this is no repeatable native fix or label-defect result.
+> A matched trial now changes only the existing actual-priority ranking weight
+> on identical dense feedback, with **two original-parent 160-update fits** and
+> frozen dense equal-update references. Both fits precede reused validation;
+> original gates, budgets and all ten sealed tests remain protected.
+> The first attempt stops after 160 accepted updates on a tuple-versus-JSON-list
+> audit comparison, with no saved checkpoint or native output. The corrected
+> immutable V2 run normalizes that comparison and prechecks all 320 schedules;
+> both fits restart original parents with unchanged learning/data budgets.
+> V2 completes **320/320** accepted updates with paired state order and ranking
+> signal in **160 / 159** updates. Native means **1.349770790744 /
+> 1.349904653806** lose to both original parents and dense controls, so it is
+> **dropped**. All **32** independent saved-float32 audits pass with exact scores,
+> complete protections and **24** bitwise reference replays; all **1,035** audit
+> hashes verify. No ownership is retained and later folds stay closed. A frozen
+> **339-state-per-seed** training probe completes with **299** verified input
+> hashes and **768** exact latest-pool metric replays. Ordinary selected gains
+> **0.000055058241 / 0.000051086729** fail repeatable parent/control improvement;
+> private-state gains improve only seed 0, with no selected learned ownership
+> positive. The failure already affects seen-pool choices. Candidate-specific
+> complete-net geometry is the next training-only measurement; source inspection
+> does not prove a representation defect. All six requirements remain active.
+> Its first registered probe compares twelve frozen priority/oracle-component
+> controls on added dense endpoints, exposing every recorded source. Stored
+> wirelength/density/congestion outcomes diagnose within-source information needs;
+> they are not new runtime features or native placement gains. No fitting runs.
+> The component oracle completes **384 observations / 221 hashes**: weighted
+> density/congestion captures **98.43% / 98.34%** of best mean panel gain and
+> reduces parent conditional regret by **95.74% / 95.23%**. A read-only endpoint
+> pressure prototype reuses current routing/footprint tail calculations, with
+> **17 focused checks** passing. Matched smoke/full training diagnostics are
+> running; repaired endpoints are oracle controls and raw frozen-tail pressure
+> remains an unvalidated predictor. The first smoke's overstrict zero-repair
+> assertion is archived and corrected; no full scan or fitting ran in that attempt.
+> The full pressure probe completes **384 observations** with **20,459** matched
+> wire labels. Raw selected panel gain **0.000060584848 / 0.000030903462** beats
+> parent **0.000013711181 / 0.000026123213** and uniform **0.000027204652 /
+> 0.000024246839**. Independent checks replay **7,680** rows, **16** smoke/full
+> states and **27** full-floor frozen-weight rebuilds (maximum **2.47e-16**), with
+> **531** input hashes and **122** source snapshots verified. This establishes
+> promising within-source training context, not a native model gain. Bounded
+> batched features and paired full-scan feasibility are next; no new weights or
+> placements are retained and all six requirements remain open.
+> Original parents remain selected and all ten reserved tests stay sealed.
+> The same pressure functional now has a bounded CPU/CUDA projection. Its first
+> real-query smoke finds a **2.0438e-9** hard-blockage difference from implicit
+> float32 grid boundaries. The root correction preserves fixed tolerances and
+> passes **32 focused checks**. The fixed replay completes **384 states** and
+> **40,918** device wire checks at maximum feature error **4.44e-16**. Independent
+> audit verifies **4,224** metric rows / **535** hashes / **123** source snapshots.
+> Raw full-pressure means match scalar results; numerical ties can change query
+> identities and component-only means. Complete-catalog ABBA context-overhead
+> scans complete on two training floors. No fitting or native speed/quality
+> claim follows from these component results.
+> The first XL warmup completes **3,902,602** queries in **286.03s** with context,
+> preserving parent queries/selections. Its baseline warmup takes **5.37s**;
+> these warmups are not the completed ABBA comparison. Base-catalog scheduling
+> alone totals **2,259,548,634** pin/member cost units before shared-net dedup.
+> Complete-net repeated work is now the measured performance target. No model
+> fit is justified by numerical equivalence alone.
+> The completed paired ratios are **66.818 / 64.530** on XL and **16.144 /
+> 16.229** on IBM02. All parent decisions and complete query tails match;
+> **64** scalar feature checks and **143** source/input hashes pass. This
+> rejects eager CUDA feature cost, not the endpoint signal. The first compiler
+> variant fails **4/15** checks, changing API coordinates by up to **1.43e-6**.
+> The behavior-preserving geometry boundary extraction passes **32** eager
+> checks and **eight** bitwise old/new cases. A pressure-only compiled variant
+> is under verification; no model fitting or production promotion occurs.
+> That pressure-only variant passes all **15 checks** with **10 compiled graphs**
+> and no fallback; complete XL equivalence/timing is running. A separate frozen
+> native raw-pressure control is registered with unchanged parent decoders,
+> budgets and two-seed gates. Its training-only adapter preflight and reused
+> validation stages are queued after the timing job. CPU contexts use a private
+> PLC and assert native position/cache/hierarchy immutability. No native quality
+> result is claimed yet, and all ten reserved tests stay sealed.
+> The compiled catalog audit completes all **3,902,602** rows at maximum feature
+> error **1.50e-16**, with **141** hashes checked. Its paired context/parent
+> ratios remain **33.660 / 31.468**, so the compiler is not selected. The CPU
+> native adapter passes **32** scalar checks with unchanged decoder/source state.
+> Frozen raw pressure passes both parent-seed native gates on reused owner (4)
+> and synthetic (6) folds: gains against the strongest controls are **0.0009247482 /
+> 0.0008660891** and **0.0000577295 / 0.0002592650**, respectively. The subsequent
+> first IBM seed regresses, rejecting this frozen rule; the planned **120-output**
+> matrix is incomplete, with **95** outputs independently checked. No learned
+> checkpoint or ownership transfer is demonstrated and no production promotion
+> occurs. Evidence: `endpoint_native_checked_rejection.json`.
+> Protocol and artifacts:
+> `ml_data/hierarchy_repair/20261128/`, with details in the
+> [repair record](HIERARCHY_EXPERIMENTS.md#iterative-transformer-repair-2026-11-28-active).
+
+---
+
+> **Status (2026-11-28 — 0.5% retraining and full sweep complete; trial dropped):**
+> The offline trial adds **44 fresh episodes** across 22 training designs to
+> archived exact feedback and completes **640/640 updates** across matched
+> continuation/cross-net fits for both seeds at the **0.005** transfer gate.
+> Cross-net validation means are **1.2287755679 / 1.2289189731**, against frozen
+> parents **1.2288476474 / 1.2287581605**: only seed 0 improves, so the frozen
+> two-seed gate drops the trial and retains the prior schema-6 parents.
+> Full IBM means worsen from **1.2055532518 / 1.2054005090** to
+> **1.2056492536 / 1.2056492384**. Commercial retest means are effectively
+> unchanged at **0.7150594301 / 0.7150714399**. The full 17 IBM + four commercial
+> sweep includes training designs and reused families; selection freezes before
+> those further diagnostics. No fresh or replay ownership label clears 0.5%,
+> and no ownership change is retained. All **135 focused tests** and **102
+> native outputs** pass; trace replay verifies coordinates, fixed macros,
+> global winners, legality and complete contracts. Original source/input/model
+> hashes verify. Production stays unchanged: last IBM mean **1.2059280983**,
+> 17/17 valid. Artifacts: `ml_data/hierarchy_cross_net/20261128/experiment/`;
+> see the [results and limits](HIERARCHY_EXPERIMENTS.md#05-retraining-and-21-design-sweep-2026-11-28).
+
+---
+
+> **Status (2026-11-28 — offline transfer gate reduced to 0.5%):**
+> At the user's request, `HIER_RL_GLOBAL_TRANSFER_GAIN` is now **0.005**, down
+> from 0.01. Global, atomic and cross-net ownership-changing moves and the final
+> winner audit require at least **0.5% lower current whole-floor exact proxy**.
+> Complete legality, fixed/path/bundle/bridge protections and retained ancestor
+> contracts stay mandatory. New cross-net checkpoint metadata records the
+> effective source settings rather than inheriting the parent's old threshold.
+> All **53 targeted global/atomic/cross-net checks** pass, including rejection
+> at 0.4% gain and acceptance at exactly 0.5% and above.
+> The production path and model selection are unchanged; the last production
+> IBM mean remains **1.2059280983**, 17/17 valid. Prior offline results and saved
+> feedback/checkpoints retain their measured **1%** gate. No new proxy sweep or
+> retraining is claimed for 0.5%; see the
+> [current threshold](HIERARCHY_EXPERIMENTS.md#current-transfer-gate-2026-11-28).
+
+---
+
+> **Status (2026-11-27 — cross-net transformer trial; production unchanged):**
+> The last measured production IBM sweep remains **1.2059280983**, 17/17 valid
+> with zero overlaps and complete contracts. The requested offline schema-7
+> prototype now combines local hierarchy attention, sparse pin-to-net-to-macro
+> communication, and pooled global attention. Fixed ports, pin offsets, driver
+> roles and all fanouts provide cross-hierarchy context without changing
+> ownership, canonical hierarchy edges, bundles, retained ancestry or the **1%**
+> transfer gate. Production does not load this model.
+>
+> The controlled two-seed trial **drops the cross-net checkpoints from selection**.
+> Five-design native validation means are **1.2289303866 / 1.2288883344**, worse
+> than frozen parents **1.2288476474 / 1.2287581605** and equal-update
+> continuations **1.2288534967 / 1.2288455692**. Both commercial retest means
+> **0.7150734269 / 0.7151295252** also lose to their parents
+> **0.7150685744 / 0.7150714528**. Validation and commercial families are reused;
+> commercial results do not drive further tuning. The previous schema-6 parents
+> and earlier budgeted PPO remain unchanged; the implementation stays research-only.
+>
+> All four fits accept **160/160 updates**. Each seed sees 77,351 query labels on
+> 140 observations across 22 designs, representing **64 / 69 distinct position
+> states**, with zero qualifying ownership-changing successes. The new block's
+> weights and shared encoders change, so an inert initialization does not explain
+> the failed proxy gate. Additional context alone has not fixed stagnation here.
+>
+> All **54 primary native outputs** pass legality, exact fixed positions, zero
+> overlaps and complete active/child/parent contracts; trace replay verifies every
+> coordinate and global admitted winner. There are **13,704 proposed queries /
+> 8,332 candidate exact scores**, **1,175 ownership queries / 710 legal**, and no
+> retained ownership change. All **130 focused tests** pass. A bounded training
+> topology cache preserves weights and Adam state bitwise while one matched warm
+> eight-state update falls **15.9987 → 7.5040 s**; this is not an end-to-end speed
+> claim or a repair of the separate placement rollback-cache defect.
+> All 147 source/input fingerprints, 32 source archives and original checkpoints
+> verify. The interrupted uncached attempt contributes no trained weights.
+> See the [method and complete results](HIERARCHY_EXPERIMENTS.md#cross-net-context-2026-11-27)
+> and [summary](../ml_data/hierarchy_cross_net/20261127/experiment/summary.json).
+
+---
+
+> **Status (2026-11-27 — atomic transformer corrections; production unchanged):**
+> The last measured production IBM sweep remains **1.2059280983**, 17/17 valid
+> with zero overlaps and complete contracts; no production placer is changed
+> or promoted by this offline experiment. The user-requested atomic model now
+> scans every eligible complete unit, predicts mode-conditioned relocations and
+> rigid swaps, learns per-proposal exact feedback, and guards both global and
+> within-hierarchy update drift. Full-key query tiles handle the 2,783-node XL
+> hierarchy without dropping context. Source roles, fixed macros, explicit
+> bundles, retained ancestors and the **1%** ownership-change gate stay protected.
+>
+> On the reused five-design validation fold, uniform atomic control scores
+> **1.2288523709** with **835** candidate exact scores. Positive imitation
+> (**1.2287850208 / 1.2289218053**), dense heads
+> (**1.2287801185 / 1.2289123149**), and expanded-data fitting
+> (**1.2289014729 / 1.2289285883**) fail the two-seed gate and are dropped.
+> Full-policy continuation alone passes at **1.2288476474 / 1.2287581605**,
+> with **834 / 769** exact scores, and is **kept offline**. Both candidates
+> are frozen before commercial testing; `online_feedback/seed_1/policy.pt` has
+> the lower recorded validation mean.
+> Training uses 22 designs, 71,719 baseline/fresh labels and 44 new episodes;
+> 176 online observations contain 91 distinct position states. Both learned
+> commercial means **0.7150685744 / 0.7150714528** lose to control
+> **0.7150289662**: this is not established cross-family generalization or a
+> production promotion. The older budgeted PPO checkpoint remains unchanged.
+>
+> All **57 primary native outputs plus two optimized replays** pass legality,
+> zero overlaps, fixed coordinates and complete contracts. Trace replay verifies
+> every primary coordinate and global admitted winner. The final focused suite
+> passes **117 tests**. No ownership-changing move clears 1%; 640 legal online
+> transfer proposals peak at only **0.002673%** relative gain. A subsequent stable
+> grouping optimization reduces identical XL CPU refinement **23.5630 → 0.2777 s**,
+> preserving every query, score, point and both paired native replay coordinates;
+> this is not an end-to-end speedup claim. Sources, checkpoints and inputs are
+> audited under `ml_data/hierarchy_fix/20261127/experiment_complete/`.
+> See the [method, decisions and limits](HIERARCHY_EXPERIMENTS.md#atomic-training-fixes-2026-11-27)
+> and [summary](../ml_data/hierarchy_fix/20261127/experiment_complete/summary.json).
+
+---
+
+> **Status (2026-11-27 — full IBM baseline and serial offline learning trials):**
+> Serial offline trials on 2026-11-27 start from the best measured binary
+> transformer. The first data variant adds 104 legal labels on 12 policy-visited
+> states (15 improvements). Both 20-epoch fits lower training loss but fail the
+> five-design validation proxy gate: **1.2288981422 / 1.2288615545** versus
+> parent **1.2288026199** and matched controls **1.2288731806 / 1.2288371246**.
+> The change is **dropped**, the parent remains selected, and no failed variant
+> enters production. A legal recovery curriculum is the next isolated trial;
+> [protocol and records](HIERARCHY_EXPERIMENTS.md#serial-keepdrop-trials-2026-11-27)
+> distinguish training recovery and label replay from native deployment gains.
+> The expanded focused suite passes **55 tests in 15.12 s**.
+> The recovery-curriculum trial is also **dropped**: 122 eligible labels and
+> 37 positives still produce worse validation means **1.2289709969 /
+> 1.2289619786**. Both matched controls exactly repeat their first-trial means.
+> The next isolated test adds episode context with REINFORCE held fixed;
+> its four-step native evaluation is separate from single-move ranking.
+> The context trial ties parent/control at **1.2289239402**, with identical
+> coordinates, and is **dropped** after its failed first seed. Both fitted arms
+> have five positive returns in 16 episodes across three training designs.
+> Discrete SAC then scores **1.2288987969 / 1.2289239402**, versus parent/control
+> **1.2289239402** in both seeds. The first seed adds an IBM01 gain of
+> **0.0001257164**, but the second does not repeat it: the variant is **dropped**
+> by the two-seed gate while preserving its improved checkpoint for research.
+> Context/SAC supply **30 new native-verified outputs**, all legal with complete
+> contracts, fixed coordinates and zero overlaps. Four earlier reference
+> outputs replay identically after equivalent float32 affected-pair validation
+> removes diagnostic overlap-check overhead. PPO/GAE is the next isolated learner.
+> PPO/GAE then **passes both seeds** at **1.2289215617** versus parent/control
+> **1.2289239402**, a repeated mean gain of **0.0000023785**. IBM18 improves
+> **0.0000118926** over its parent; four outputs are unchanged and both seeds
+> retain bitwise-identical coordinates. Its policy is **kept offline** at
+> `ml_data/hierarchy_training_trials/20261127/ppo/variant_0/policy.pt`.
+> The binary checkpoint remains the single-move ranker. The selected PPO actor
+> adds 16 episodes; rejected branches are not cumulative training of this actor.
+> All **45 new rollout outputs** pass native scoring, legality, exact fixed
+> coordinates, complete contracts and zero overlaps/regressions. The final
+> suite passes **68 tests in 12.10 s**; source/weight/coordinate provenance is
+> checked in the [artifact audit](../ml_data/hierarchy_training_trials/20261127/artifact_audit.json).
+> This tiny repeated validation gain establishes no new 17/31-design production
+> score, untouched-family generalization or speedup. The
+> [final decision table](HIERARCHY_EXPERIMENTS.md#final-serial-decisions)
+> retains SAC's lower but unrepeated first seed alongside the selected PPO policy.
+> The user-requested direct-coordinate prototype now predicts sparse placements
+> inside immutable hierarchy components without enumerating a position catalog.
+> All component patches decode in parallel; one complete-unit patch is jointly
+> repaired and exact-scored per decision. Initial verification passes **79 tests
+> in 12.85 s** and a fresh IBM10 identity check at **1.2321705594**, preserving
+> every coordinate with zero enumerated proposals. Teacher pretraining, two-seed
+> continuous PPO, matched continued-PPO controls and paired latency trials were
+> completed as recorded below. See the
+> [protocol](HIERARCHY_EXPERIMENTS.md#direct-hierarchy-placement-generator-2026-11-27).
+> The completed direct-generator trial is **rejected for selection**. Native
+> means **1.2290687326 / 1.2290393264** lose to retained PPO **1.2289215617**
+> and continued-PPO controls **1.2289215617 / 1.2289213059**. Paired median
+> refinement-time ratios **0.3412 / 0.3191** show substantial local runtime
+> savings, but do not satisfy the quality-nonregression gate. The selected
+> actor remains the prior PPO policy. Training uses **492 improving targets**
+> across 48 views of twelve captured geometries; imitation loss falls
+> **3.1386 → 2.4189**. Continuous PPO has six / four positive episodes per
+> sixteen-episode seed, but validation transfer remains weak. There are
+> **64 new training episodes** across generator/control branches, **30 new
+> native-verified legal/contract outputs**, and **81 passing checks in 13.71 s**.
+> The audit finds **86 patches moving at least three complete units** and
+> verifies standalone checkpoint trace replay. The
+> [result summary](../ml_data/hierarchy_generator/20261127/experiment/summary.json)
+> and [timing/quality record](HIERARCHY_EXPERIMENTS.md#direct-hierarchy-placement-generator-2026-11-27)
+> separate this four-step sparse-refinement experiment from production runtime,
+> full floorplan generation and unseen-family generalization.
+> The user then authorizes [global hierarchy scans and guarded inferred transfers](HIERARCHY_EXPERIMENTS.md#global-hierarchy-scans-and-guarded-transfers-2026-11-27).
+> Exact selection compares the bounded all-component proposal pool from one
+> snapshot; complete-net component attention includes high-fanout routing context.
+> Ownership-changing moves need **>=1% current whole-floor proxy reduction**,
+> unchanged retained ancestors and full staged contracts with original numeric
+> limits. Explicit paths, fixed/bridge units and rigid bundles stay protected.
+> Frozen local/global search controls and two-seed joint-action PPO isolate search
+> breadth from training. Initial IBM10 smoke improves **1.2321705594 -> 1.2299622919**
+> after **1,525 candidate exact scores**, with zero transfers, in approximately
+> **193 s**. This is a larger search budget, not a production or GPU speedup.
+> Verification passes **97 tests in 11.32 s**, including saved graph synchronization;
+> the complete staged trial is **drop-training / retain research scan**. Frozen
+> local/global means **1.2284293622 / 1.2284124486** use **1,513 / 2,725 exact
+> candidate scores**, versus **20** for retained PPO's **1.2289215617** reference.
+> New global PPO means **1.2283093508 / 1.2284233620** do not both beat frozen
+> search: seed 0 improves by **0.0001030978**, while seed 1 regresses by
+> **0.0000109134**. The seed-0 IBM14 gain comes from four generated placements;
+> it is promising but unselected. The budgeted PPO policy remains selected.
+> There are **32 training episodes / 128 decisions**, **87 distinct training
+> position states**, and **20 new native-verified legal/contract outputs**. All
+> **64 validation decisions** replay exactly and select the minimum admitted
+> exact score. Both checkpoints reload independently; ten sources, 34 inputs,
+> the parent and reference remain unchanged. The frozen global control retains
+> **two external swaps without reassignment**; none of **943 scored ownership
+> proposals** clears the 1% gate (best relative gain **0.04708%**). Every final
+> also passes its original partition contract. Its **244.82 s** aggregate rollout
+> contains only **1.43 s** in inference; this is a larger CPU search budget, not
+> improved GPU efficiency, untouched-family generalization or a production result.
+> See the [summary](../ml_data/hierarchy_global/20261127/experiment_checked/summary.json)
+> and [artifact audit](../ml_data/hierarchy_global/20261127/experiment_checked/artifact_audit.json).
+> The subsequent [stagnation diagnosis](HIERARCHY_EXPERIMENTS.md#stagnation-diagnosis-2026-11-27)
+> leaves models/production unchanged. It reproduces **all 32 updates bitwise**
+> and adds **23 native counterfactual outputs**, all legal and contract-passing;
+> the full focused suite passes **104 tests in 12.20 s**. On stalled IBM06,
+> only **8/265 reachable units** enter the first scan. Sixteen proposal seeds
+> with the same weights/one-scan cap expose two gains; a generated patch reaches
+> **1.2157348339** from **1.2161999615**. This is a coverage diagnosis, not a
+> promoted per-design seed. Training uses **13,834 exact scores / 128 scalar
+> rewards**, with **79 fixed-swap wins** and median **247 joint coordinates**.
+> After updates, **126/128** saved action ratios are outside the clipping interval.
+> Of **45** exactly replayed sampled successes, only **18** remain improving
+> under their behavior means; an actually improving individual-unit mean beats
+> the full patch in **25** cases. A same-size training-only head fit recovers
+> **36/45** successes. Template-only five-design search scores **1.2285228658**,
+> recovering **83.24%** of the full frozen scanner's gain. The best seed's IBM14
+> gain persists with the added global block disabled. These results identify
+> action/feedback/decoding limitations without establishing a unique cause or
+> a new architecture/data-size result. The 1% ownership gate stays intact.
+> See the [diagnostic summary](../ml_data/hierarchy_model_diagnosis/20261127/summary.json)
+> and [provenance](../ml_data/hierarchy_model_diagnosis/20261127/provenance.json).
+>
+> The requested [atomic training fixes](HIERARCHY_EXPERIMENTS.md#atomic-training-fixes-2026-11-27)
+> now expose all eligible complete units, use mode-conditioned individual
+> relocations and rigid swaps, learn source/operation selection from individual
+> exact counterfactuals, and guard post-step drift with full Adam rollback.
+> Profiling removed per-hierarchy exact quotas: each floor-wide scan now has
+> 32 globally ranked proposals plus 32 independent coverage choices. Complete
+> incident-net features retain pin/fanout information. Ten fresh synthetic
+> training floors and four sealed NG45 model-test captures pass native baseline
+> legality and contracts (14/14). The full focused suite passes **110 tests**.
+> Two-seed serial imitation, dense-feedback, expanded-data and online-continuation
+> trials are recorded under `ml_data/hierarchy_fix/20261127/experiment_complete/`.
+> Production and the 1% ownership-change gate remain unchanged.
+>
+> The requested normal-guard CPU production sweep completes all **17 IBM
+> designs** at mean exact evaluator proxy **1.2059280983**, with **17/17 valid**,
+> **zero overlaps**, and **17/17 complete final hierarchy audits passing**.
+> Placer API time is **2,638.77 s (43.98 min)**; harness wall time including
+> scalar evaluation is **3,902.91 s (65.05 min)**. These are new run measurements,
+> not a paired comparison against historical scores or a speedup claim.
+> Final coordinates, captures, telemetry, and source provenance are under
+> `ml_data/hierarchy_gnn/20261126/baseline/`.
+>
+> The pinned evaluator is initialized. The tracked `CMAKE_INCLUDE_PATH` fix
+> preserves CUDA headers through FindCUDA's initial cache reset; a clean-cache
+> probe, full native build, and production preflight pass. Initial validation
+> passes **13 GNN checks** and **15 shared tile/bootstrap checks**; the encoder
+> extension now passes **35 checks in 9.17 s** (26 encoder and nine telemetry).
+> Offline validation keeps float32 API bounds checks and promotes identical
+> coordinate values for float64 scoring; a precision regression check covers
+> the IBM02 failure exposed by accidentally validating promoted coordinates.
+> The completed corrected four-fold replay scores **1.2056849108 transformer**,
+> **1.2056528278 GNN**, **1.2057108238 MLP**, and **1.2056736201 heuristic**,
+> from the same final baseline at **16 eligible exact scores per method/design**.
+> Transformer and MLP improve **16/17**, GNN **14/17**, and heuristic **12/17**.
+> All **68 outputs** pass
+> fresh scalar evaluation, legality, and complete contracts, with **zero
+> overlaps and zero regressions**. Fresh native baseline scores match every
+> ordinary baseline score within 1e-12. The transformer improves mean proxy
+> by **0.02017%**, but does not beat the fixed heuristic mean. No learned model
+> is promoted into production.
+>
+> Collection visits **94,047 proposals**, of which **65,794** pass gates and
+> **7,648** improve by more than 1e-6. The new `replay --labels` mode preserves
+> all original dataset bytes and uses the same feature reconstruction, scalar
+> scoring, and complete acceptance gates. All **12 model states** have finite
+> weights and verified holdouts. A two-block, width-32, two-head transformer
+> uses cached graph distances, direct edge weights, and signed/absolute relative
+> positions inside size-bucketed components. CPU Numba BFS prepares topology;
+> no dependency is added. The initial signed-only geometry trial was stopped
+> before proxy inspection because its query term cancels in softmax; the final
+> geometry adds absolute distances and has a regression check.
+>
+> Median warm whole-floor CUDA forwards are **1.957 ms GNN / 1.302 ms MLP /
+> 27.159 ms transformer**. Transformer preparation across all 17 graphs has a
+> **1.708 s median** over folds; peak tracked CUDA allocation is **245.04 MiB**.
+> These omit other placement stages and establish no end-to-end speedup.
+> The source-isolation guard permits offline constant declarations while
+> banning their production consumers and encoder imports under `src/`.
+>
+> The initial three-method replay scored **1.2057253429 GNN / 1.2056490281 MLP /
+> 1.2056736201 heuristic**. Both learned controls change on retraining despite
+> matching recorded data, splits, epochs, seed zero, encoder code, and Torch
+> version; each preserves coordinates on 10/17 designs. The heuristic preserves
+> all 17 exactly. An import probe finds no precision-flag difference; strict
+> deterministic GPU training is not requested and the variation's cause is
+> unresolved. Single-fit learned-model ordering is exploratory. Multiple seeds,
+> matched capacity, sequential moves over a full suite, NG45, and synthetic
+> placement quality remain untested.
+>
+> The separate user-requested [RL fine-tuning pilot](HIERARCHY_EXPERIMENTS.md)
+> warm-starts the transformer and applies episodic REINFORCE to newly generated
+> legal placement sequences. **43 encoder/RL/telemetry checks pass in 13.93 s**,
+> including delayed credit, masks, complete-unit safeguards, strict-deterministic
+> CPU rewards, and a bitwise-repeatable CUDA policy update. Six episodes on
+> IBM02/07 select **24 moves**, observe **16 distinct states / 14 new states**,
+> and change all **38 transformer parameter tensors**. Eighteen selected moves
+> temporarily worsen proxy inside private episodes. Two episodes retain an
+> IBM07 gain of **0.0000230914**; four retain the baseline. Reward sums match
+> retained exact gains. IBM01/10 are excluded from both pretraining and RL
+> training. Both frozen and fine-tuned transformers retain the two starting
+> placements, at mean native proxy **1.0875245226** with **0/2 improvements**.
+> The matched heuristic improves IBM10 by **0.0001267404**, reaching mean
+> **1.0874611524** with **1/2 improvements**. All **six outputs** pass fresh
+> scalar scores, legality, complete contracts, fixed-coordinate checks, and
+> zero overlaps. Native baseline scores match the original ordinary scores
+> within 1e-12. Both model states stay unchanged during held-out evaluation,
+> and all source, input-capture, and warm-start hashes match. Frozen and RL
+> action traces are identical on both held-outs.
+> This four-decision protocol differs from the earlier 16-score single-move
+> replay. No RL production promotion or advantage is established. The initial
+> GPU reward attempt stopped before training at an unsupported deterministic
+> CUDA cumulative sum; the corrected isolated runner uses the existing CPU
+> scorer while keeping deterministic CUDA model updates. Production backend
+> settings are unchanged, and the shared rollback-cache defect remains open.
+>
+> The requested continuation loads the saved RL policy for **40 additional
+> episodes** on IBM02/07, advancing seeds to **6–45** before rerunning IBM01/10.
+> All **46 focused checks pass in 43.91 s**, including weights/stop preservation,
+> prior-training leakage rejection, and a restored Adam state reproducing the
+> next update bitwise. The parent checkpoint lacks Adam and reward baselines,
+> so this first continuation resets them while retaining every learned weight.
+> New schema-2 checkpoints atomically save the complete episode state. The
+> architecture, reward, action pool, four-decision evaluation allowance, and
+> acceptance gates stay fixed. All **40 additional episodes finish**, selecting
+> **152 moves** with **11 positive episodes**. The policy observes **91 decision
+> states / 85 absent from the parent experience** and updates all **39 parameter
+> tensors**. Best private exact training gains are **0.0000056036 IBM02** and
+> **0.0000316058 IBM07**. Full trajectory reconstruction, masks, static topology,
+> reward conservation, finite weights/moments, and source/input hashes pass.
+> The checkpoint has **40 Adam updates**, **23 completed episodes per design**,
+> and next sampling seed **46**. On held-out IBM01/10, greedy traces, score calls,
+> and output coordinates exactly repeat the parent, retaining mean native proxy
+> **1.0875245226** with **0/2 improvements**. All **six outputs** pass fresh native
+> scores, legality, complete contracts, fixed-coordinate checks, and zero overlaps.
+> Every result row and output coordinate array exactly repeats the parent,
+> including both controls and the continued RL policy. Native baselines match
+> the original ordinary scores within 1e-12; both model states remain unchanged
+> during held-out evaluation. The heuristic again scores **1.0874611524** with
+> **1/2 improvements**. More training yields no measured held-out quality gain
+> in this experiment. New Adam state, reward baselines, and counters are saved
+> for a future full-state continuation; no production model is promoted.
+> [Continuation record](../ml_data/hierarchy_rl/20261126/continued_40_results.md),
+> [RL results and provenance](../ml_data/hierarchy_rl/20261126/results.md),
+> [Transformer results and provenance](../ml_data/hierarchy_transformer/20261126/results.md),
+> [initial GNN results](../ml_data/hierarchy_gnn/20261126/results.md),
+> [native setup record](../ml_data/hierarchy_gnn/20261126/testing_status.json).
+>
+> **Offline training-signal update (2026-11-26):**
+> Current RL updates use retained episode return minus the prior baseline,
+> canceling the known state offset in returns-to-go after best-state restoration.
+> Optional gain-weighted pairwise ranking supplements binary calibration;
+> supervised `--warm-start` preserves existing weights, the inherited stop scalar,
+> and cumulative training exclusions. **51 focused checks pass in 27.97 s**,
+> including repaid-detour invariance, zero-gain policy credit, gain-size ordering,
+> and CPU/CUDA warm-start preservation. No architecture or proposal change.
+>
+> Both supervised branches start from the latest 46-episode encoder and receive
+> **40 additional epochs** on the same 12 training snapshots. Held-out
+> **IBM01/06/10/14/18** each get 16 eligible exact scores. Mean native proxy is
+> **1.2288189243** for the untouched transformer, **1.2288026199** after binary
+> fine-tuning, and **1.2288832021** with gain ranking. The heuristic scores
+> **1.2287141624**. All transformer branches improve 5/5 captured placements;
+> the heuristic improves 4/5. Ranking raises label-derived training oracle
+> retrieval from **54.23% to 64.98%** but lowers held-out retrieval from
+> **48.03% to 33.62%**. Its default source weight stays **zero**; it remains
+> available for experiments. The binary branch is the best transformer in this
+> one five-design trial, with only **0.0000163044** mean gain over the prior model.
+> No broad model-ordering or data-sufficiency claim follows from one fit.
+>
+> A predeclared follow-up uses the gain-ranking checkpoint for a new RL stage:
+> **two episodes each on IBM02/04/07/09**, with fresh Adam/EMA after supervised
+> tuning. Its **eight episodes / 32 moves** observe **27 distinct states** and
+> retain **zero gains**. All reward advantages are zero, so weight changes are
+> due only to entropy regularization. The corrected RL method has no measured
+> proxy advantage in this pilot. On **IBM01/06/10**, frozen and RL policies have
+> identical greedy traces and retain mean **1.1304163356**, with **0/3 gains**.
+> The heuristic improves IBM10 by **0.0001260397**, reaching **1.1303743224**.
+> These three-design means differ in cohort and proposal seeds from the earlier
+> two-design pilot and are not direct paired comparisons with it.
+>
+> All **54 saved outputs** pass fresh native scores, API legality, fixed-coordinate
+> checks, complete saved contracts, and zero overlaps/regressions: 40 from the
+> two four-method supervised branches, five prior-transformer references, and
+> nine RL/control outputs. Original labels and parent checkpoints are unchanged;
+> branch heuristic arrays match bitwise. Source snapshots preserve the exact
+> as-run code before disabling ranking by default. Production remains unchanged.
+> [Experiment and checkpoint provenance](../ml_data/hierarchy_training_update/20261126/experiment/),
+> [complete validation](../ml_data/hierarchy_training_update/20261126/validation.json),
+> [training/held-out retrieval](../ml_data/hierarchy_training_update/20261126/ranking_diagnostic.json),
+> [method and remaining limits](HIERARCHY_EXPERIMENTS.md).
+>
+> **Offline testing (2026-11-26 — GNN test prerequisites):**
+> Extended the training/checkpoint check to CUDA. All **10 focused checks pass**
+> in **10.05 s** on Python 3.10.20 / PyTorch 2.4.1+cu121 with an RTX 4050 Laptop
+> GPU. The pinned DREAMPlace bootstrap is running; source, toolchain, and build
+> Python are initialized. Exact benchmark collection awaits completion of that
+> build and approval to initialize the evaluator submodule, whose directory is
+> explicitly read-only in `AGENTS.md`. No benchmark-quality result is claimed.
+> [Test provenance and logs](../ml_data/hierarchy_gnn/20261126/testing_status.json).
+>
+> **Offline investigation (2026-11-25 — disjoint-hierarchy GNN prototype):**
+> Added the user-requested [within-group ranking experiment](HIERARCHY_EXPERIMENTS.md).
+> Plain PyTorch batches every macro's immutable leaf/child component in one
+> forward pass; proposals use existing region margins for relocation/shift
+> and same-partition swaps. Shared tile-unit eligibility preserves fixed and
+> bridge macros and bundles. Snapshot label collection keeps hard legality,
+> the complete saved hierarchy contract, and fresh float32-coordinate exact
+> scoring. Design-level holdouts compare the GNN, an MLP ablation, and the
+> proposal heuristic at the same 16-score allowance.
+> All **9 focused CPU/CUDA checks pass**, including separate/batched outputs
+> and gradients and synthetic learning mechanics. This checkout lacks the
+> external evaluator, DREAMPlace build, and contract captures, so no exact
+> labels, held-out quality result, placement sweep, or speedup is claimed.
+> Production behavior is unchanged; this is not an accepted placer result.
 >
 > **Status (2026-09-12 — reproducible configured DREAMPlace build):**
 > The tracked runtime patch now captures the installed zero-filler area fixes,
@@ -101,7 +1481,7 @@ Target: beat RePlAce avg of 1.4578.
 > synthetic **1.436273508**. Placer times are **956.699 / 147.055 / 428.165 s**;
 > these validation runs include brief test activity, not an isolated speed A/B.
 >
-> The [GPU refinement comparison](GPU_SOFT_REFINEMENT_20260912.md) tests a
+> The GPU refinement comparison (see the historical GPU entries in [PROGRESS.md](PROGRESS.md)) tests a
 > 24-step control, eight steps with checkpoints 1/2/4/8, and eight steps guided
 > by the existing exact directional congestion-tail weights. A diagnostic
 > float32 projection correction reuses the shared canvas clamp on eligible
@@ -146,7 +1526,7 @@ Target: beat RePlAce avg of 1.4578.
 > The prior 31-design tile ablation remains the broader quality reference;
 > this correction has not received a new 31-design sweep.
 >
-> The ordered [GPU placement experiments](GPU_PLACEMENT_EXPERIMENTS.md)
+> The ordered GPU placement experiments (see the historical GPU entries in [PROGRESS.md](PROGRESS.md))
 > use the corrected source and independent fresh seed caches. Physical-net
 > RUDY with native area adjustment leaves IBM10, IBM17, and NVDLA final
 > coordinates, exact proxy, and complete contracts identical to control.
@@ -215,8 +1595,8 @@ Target: beat RePlAce avg of 1.4578.
 > placement speedups. Production and proxy results remain unchanged. All
 > **24 focused tests pass**, including CUDA execution, ownership/rollback,
 > weighted parity, and complete frontier-order rejection. See the
-> [GPU graph report](../ml_data/gpu_graphs/20260911/results.md) for commands,
-> final-source raw samples, fingerprints, and limitations. No full placement
+> archived GPU graph report (`ml_data/gpu_graphs/20260911/results.md`, absent
+> from this checkout) for commands, raw samples, fingerprints, and limitations. No full placement
 > sweep was run because no CUDA candidate passed the prerequisite gates.
 >
 > **Status (2026-09-09 — algorithm cleanup and final cluster-tile search):**
@@ -389,7 +1769,7 @@ Target: beat RePlAce avg of 1.4578.
 > **1.137223363 → 1.136410356** with unchanged hierarchy. The new paired input
 > average is not the earlier 1.1881 placement. No end-to-end runtime gain is
 > claimed. Full deltas, rejected variants, and component tradeoffs are in
-> [CONGESTION_DENSITY_REVIEW.md](CONGESTION_DENSITY_REVIEW.md); source snapshots,
+> the retired `CONGESTION_DENSITY_REVIEW.md` report; source snapshots,
 > individual patches, paired placements, and reproduction commands are under
 > `ml_data/proxy_individual/20260908/` (`paired_summary.json`, `results.md`).
 >
@@ -670,7 +2050,7 @@ Target: beat RePlAce avg of 1.4578.
 > maintained diagnostic/scalar verification interfaces. Focused IBM10 reproduced
 > `1.2059`, VALID, selected `initial`, and passed every hierarchy/vector/island
 > audit in `71.17s`. No placement stage, operator order, acceptance gate, default,
-> or user command changed, so `ARCHITECTURE.md` and `DESIGN_FLOW.md` require no
+> or user command changed, so `ARCHITECTURE.md` requires no
 > behavioral revision for this audit.
 >
 > **Status (2026-08-11 — zero-selection seed code removed):** The two
@@ -1927,7 +3307,7 @@ Target: beat RePlAce avg of 1.4578.
 > were removed. The narrower decompression graph-survivor hook is unchanged.
 > The same cleanup removed broken legacy ORFS/ML entrypoints, dated orchestration
 > wrappers, an unused standalone structural-metric module, and duplicate proxy-era
-> documentation. `ARCHITECTURE.md`, `DESIGN_FLOW.md`, `ISSUES.md`, and the GNN
+> documentation. `ARCHITECTURE.md`, `ISSUES.md`, and the GNN
 > schemas are now the canonical documentation set; this file remains the
 > historical experiment ledger.
 >
@@ -3537,6 +4917,55 @@ Target: beat RePlAce avg of 1.4578.
 > immediately after the Baselines table.
 
 ---
+
+The common selection path preserves local repair queries; fourteen focused
+geometry/refill checks pass. Raw-geometry preemption is ruled out, so the
+label-alignment investigation needs no operator change.
+
+Legacy seed identity passes3,105 hashes: both copies have identical
+observations, queries, old targets and raw features across12 physical floors /
+69,159 queries. They are repeated data, not independent training floors. Full
+label-refresh drafts remain unregistered until the bounded-gain independent
+audit passes; existing pooled membership and sampler remain matched.
+
+The fixed-pool preflight passes3,115 hashes and reproduces384/382 memberships
+and state IDs. Eight cross-record query pairs have compatible geometry; fresh
+reward equality remains pending. Full label refresh must retain the old
+groups/order. V1's reader-scope bookkeeping failure is preserved; V2 changes
+only input-hash-map access. No labels, gain scores or fitting occur.
+
+All eight fixed-pool overlaps pass fresh native/literal scoring, original
+contracts and exact target/raw-feature equality (3,126 hashes). Zero conflicts
+require changes to other source records. The full gain probe/audit remain
+pending; no training data or model weights change.
+
+Selected-query inventories find246/272 baseline-repair zero-gain queries in
+the older common training rollouts, and44/52 in the frozen rank1 private
+traces. The opt-in local-repair refill prototype passes9 new+14 existing
+checks. Its full native parity run stops after30 cases on hierarchy byte
+identity; the single-case replay is clean, and an instrumented full rerun
+preserves every original gate. No quality trial or default integration starts.
+The legacy gain probe remains independent and live.
+
+Repair-refill native parity now passes all66 cases /647 hashes, with64/67
+nonmoving selected queries identified. The byte-check discrepancy belongs to
+the original mask's API graph synchronization; corrected paired state keeps
+all other fields/roles and numeric gates exact. A separately frozen42-output
+private A/B is running on the same rank1 weights, with independent API audit
+and both-seed >1e-6 gains required. This is a search-operator screen, not model
+selection or a whole-rollout speed result.
+
+The repair-refill screen is rejected: all42 independent API outputs /776
+hashes pass, but both means remain1.3448817982774361 /1.3316427595821312.
+Exact scores rise1357→1381 /1389→1425 while all14 final placements remain
+bitwise unchanged. Both>1e-6 quality gates fail. Later validation/cold timing
+stop; original operator/S6 parents stay selected. Legacy label alignment
+continues independently.
+
+Five native applied-point checks pass without scoring. The unregistered label
+producer now distinguishes physical swap destinations from native feedback's
+starting-center field; stored labels/queries remain unchanged. Its full
+refresh still waits for the1,522-query independent gate.
 
 ## Baselines (reference)
 
