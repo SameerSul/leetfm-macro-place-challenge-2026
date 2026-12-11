@@ -207,17 +207,32 @@ def test_promoted_production_features_no_longer_have_boolean_gates():
 
 
 def test_production_source_no_longer_reads_default_on_env_gates():
-    source = "\n".join(path.read_text() for path in (ROOT / "src").rglob("*.py"))
+    source = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "src").rglob("*.py"))
     for name in REMOVED_DEFAULT_ON_ENV_GATES:
         assert f'"{name}"' not in source
         assert f"'{name}'" not in source
 
 
 def test_learned_ranker_hooks_are_absent_from_production_source():
-    source = "\n".join(path.read_text() for path in (ROOT / "src").rglob("*.py"))
-    assert "HIER_GNN_" not in source
-    assert "gnn_ranker" not in source
-    assert "gnn_trace" not in source
+    paths = list((ROOT / "src").rglob("*.py"))
+    source = "\n".join(path.read_text(encoding="utf-8") for path in paths)
+    for hook in (
+        "gnn_ranker",
+        "gnn_trace",
+        "hierarchy_gnn",
+        "hierarchy_transformer",
+        "hierarchy_rl",
+        "HierarchyRanker",
+        "HierarchyTransformer",
+    ):
+        assert hook not in source
+    # Offline settings may be declared centrally; production consumers cannot read them.
+    consumers = "\n".join(
+        path.read_text(encoding="utf-8") for path in paths if path != ROOT / "src/utils/constants.py"
+    )
+    assert "HIER_GNN_" not in consumers
+    assert "HIER_TRANSFORMER_" not in consumers
+    assert "HIER_RL_" not in consumers
 
 
 def test_plateau_telemetry_always_records_even_with_legacy_disable_env(tmp_path, monkeypatch):

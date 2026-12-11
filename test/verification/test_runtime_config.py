@@ -27,7 +27,7 @@ def test_legacy_environment_cannot_override_seed_or_visualizer_cache(monkeypatch
 def test_placement_and_diagnostics_have_no_environment_configuration():
     paths = [*(ROOT / "src").rglob("*.py"), *(ROOT / "test/diagnostic").glob("*.py")]
     for path in paths:
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_bytes())
         parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module == "os":
@@ -50,10 +50,18 @@ def test_placement_and_diagnostics_have_no_environment_configuration():
                 and parent.attr == "copy"
             )
             cublas_setup = (
-                path == ROOT / "test/diagnostic/replay_gpu_soft_refinement.py"
+                path
+                in {
+                    ROOT / "test/diagnostic/replay_gpu_soft_refinement.py",
+                    ROOT / "test/diagnostic/run_hierarchy_gnn.py",
+                    ROOT / "test/diagnostic/run_hierarchy_rl.py",
+                }
                 and isinstance(parent, ast.Subscript)
                 and isinstance(parent.ctx, ast.Store)
                 and isinstance(parent.slice, ast.Constant)
                 and parent.slice.value == "CUBLAS_WORKSPACE_CONFIG"
+                and isinstance(parents[parent], ast.Assign)
+                and isinstance(parents[parent].value, ast.Constant)
+                and parents[parent].value.value == ":4096:8"
             )
             assert native_copy or cublas_setup, (path, node.lineno)
