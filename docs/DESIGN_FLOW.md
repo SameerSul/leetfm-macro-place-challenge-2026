@@ -1,5 +1,7 @@
 # VivaPlace v2 — Design Flow
 
+The optional [macro-channel timing replay](ARIANE_ROUTED_QUALITY.md) generates legal rigid-leaf moves from archived placements and compares them through OpenROAD.
+
 This document describes the current production flow implemented by
 `src/placer/pipeline/macro_placer.py`.
 
