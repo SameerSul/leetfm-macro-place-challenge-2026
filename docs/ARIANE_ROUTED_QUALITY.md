@@ -83,6 +83,8 @@ done
 
 On the original exported DEF, the detailed router rejected an SRAM pin shape that lay off the 10 DBU (0.005 µm) manufacturing grid. To reproduce this comparison, add `--manufacturing-grid` to both DEF export commands. For both placements we snapped all SRAM lower-left coordinates from the exported DEF to the nearest 10 DBU (ties to even), then reran the full placement, CTS and global route on the same floorplan. Maximum SRAM center change relative to the float32 challenge coordinates was 0.00257 µm. Both rounded placements passed legality, reconstructed hierarchy limits and independent RTL tags, and the candidate continued to improve proxy.
 
+Applying the identical grid rule to the original legalized input produced −2.20 ns worst slack and −15,209.73 ns total negative slack. The pre-investigation placer therefore gained 240 ps and 1,696.36 ns over that physical starting point. The candidate gives back 60 ps (25%) and 121.55 ns (7.17%) of those gains.
+
 The timing result reversed. Worst slack went from −1.96 ns (incumbent) to −2.02 ns (candidate), and total negative slack went from −13,513.37 ns to −13,634.92 ns. The solver places standard cells and builds clock trees independently after the input change. This comparison measures the entire resulting layout. The original 60 ps gain does not carry over to the grid-aligned flow. [Grid-aligned physical metrics and DEF hashes](benchmarks/2026-12-10-ariane133-grid.tsv)
 
 ## Independent NVDLA trial
