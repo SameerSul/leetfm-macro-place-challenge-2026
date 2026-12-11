@@ -77,7 +77,7 @@ def _unit_pressure(scorer, indices, positions, view):
     return pressure
 
 
-def _leaf_units(hierarchy, movable, n):
+def _leaf_units(hierarchy, movable, n, *, min_units=2):
     """Keep bundles intact and never combine different leaf/child memberships."""
     graph = hierarchy.location_graph
     if graph is None:
@@ -115,7 +115,7 @@ def _leaf_units(hierarchy, movable, n):
     for members in units:
         key = (int(owner[members[0]]), int(child[members[0]]))
         result.setdefault(key, []).append(members)
-    return {key: rows for key, rows in sorted(result.items()) if len(rows) >= 2}
+    return {key: rows for key, rows in sorted(result.items()) if len(rows) >= min_units}
 
 
 def _patch_assignments(units, positions, regions, scorer, graph, field):
