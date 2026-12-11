@@ -68,7 +68,7 @@ def run_hierarchy_floorplan(
         PlateauTelemetry,
     )
     from placer.scoring.incremental import IncrementalScorer
-    from placer.shared.geometry import separation_matrices
+    from placer.shared.geometry import hard_api_legal, separation_matrices
     from placer.scoring.wirelength import _build_wl_cache
     from placer.plc.loader import _load_plc, _resolve_benchmark_dir, _trace_benchmark_name
     from placer.pipeline.segments.floorplan_seed import run_seed_portfolio
@@ -1408,17 +1408,7 @@ def run_hierarchy_floorplan(
     )
 
     def _hard_valid(hard_xy):
-        if hard_xy.shape[0] == 0:
-            return True
-        if np.any(hard_xy[:, 0] < hw - 1e-6) or np.any(hard_xy[:, 0] > cw - hw + 1e-6):
-            return False
-        if np.any(hard_xy[:, 1] < hh - 1e-6) or np.any(hard_xy[:, 1] > ch - hh + 1e-6):
-            return False
-        dx = np.abs(hard_xy[:, None, 0] - hard_xy[None, :, 0])
-        dy = np.abs(hard_xy[:, None, 1] - hard_xy[None, :, 1])
-        ok = (dx + 1e-6 >= (hw[:, None] + hw[None, :])) | (dy + 1e-6 >= (hh[:, None] + hh[None, :]))
-        np.fill_diagonal(ok, True)
-        return bool(ok.all())
+        return hard_api_legal(hard_xy, sizes[:n], (cw, ch))
 
     def _maybe_update_audit_checkpoint(hard_xy, soft_xy, score):
         nonlocal audit_h, audit_s, audit_score, audit_quality

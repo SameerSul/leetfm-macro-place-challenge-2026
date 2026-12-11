@@ -1231,7 +1231,7 @@ def run_post_coldspot_finalize(
     final_quality = hierarchy_quality_metric_fn(legal, clusters)
     vector_audit_passed, final_contract_violations = _contract_violation_values(legal, s_pos)
     final_contract_violation_count = len(final_contract_violations)
-    audit_passed = final_quality <= audit_limit and vector_audit_passed
+    audit_passed = _is_hard_valid(legal) and final_quality <= audit_limit and vector_audit_passed
     audit_rollback = False
     audit_t0 = time.perf_counter()
     pre_audit_proxy = float(full_proxy)
@@ -1337,9 +1337,11 @@ def run_post_coldspot_finalize(
         final_coverage = _hierarchy_coverage(final_vector)
         vector_audit_passed, final_contract_violations = _contract_violation_values(legal, s_pos)
         final_contract_violation_count = len(final_contract_violations)
-        audit_passed = final_quality <= audit_limit and vector_audit_passed
+        audit_passed = _is_hard_valid(legal) and final_quality <= audit_limit and vector_audit_passed
     _log(f"  [hier] final cluster tiles: {tile_stats['accepts']} accepts, "
          f"scored={tile_stats['scored']}, proxy={full_proxy:.7f}")
+    if not _is_hard_valid(legal):
+        raise RuntimeError("final hard placement is illegal; no valid audit checkpoint was restored")
     state = PlacementState(
         legal.copy(),
         s_pos.copy(),
