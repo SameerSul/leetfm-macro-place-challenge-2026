@@ -141,3 +141,9 @@ was an asynchronous reset; synchronous data setup improved from −0.648 to
 but made gated-clock setup 14.96 ps worse. The comparison therefore rejected
 that arm at 0.72. The published command uses the smaller, pin-equivalent gate
 changes. [Electrical, setup and hold experiment](https://github.com/AbhiByte/leetfm-macro-place-challenge-2026/actions/runs/48723394648)
+
+The broader Ariane electrical runs were stopped after the two-density NVDLA
+comparison ruled out promotion. A duplicate Ariane run was still in electrical
+repair after more than 30 minutes and had reached OpenROAD's message limit for
+single-pin net warnings. Those runs supplied no final Ariane timing result.
+The four completed release comparisons above use the gate-sizing command.
