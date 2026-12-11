@@ -3,6 +3,13 @@
 All scores are proxy cost (lower is better).
 Target: beat RePlAce avg of 1.4578.
 
+The optional post-CTS flow measures timing in nanoseconds. In the
+[manufacturing-grid experiment](POST_CTS_TIMING.md), changing at most 16 gates
+improved Ariane133 worst setup slack by 154 ps at density 0.75 and 139 ps at
+0.72. On NVDLA at 0.75 it improved core-clock setup by 214 ps. At 0.72 it
+retained a single gate that recovered 1.125 ns of total setup slack. All
+selected checkpoints preserved every constrained group's worst hold slack.
+
 > Only the first status entry is current production state; all later entries are
 > historical experiment records.
 >
