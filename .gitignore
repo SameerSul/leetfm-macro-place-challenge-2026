@@ -48,6 +48,7 @@ htmlcov/
 benchmarks/raw/
 results/
 *.pt
+!src/placer/learning/spatial_0.pt
 *.pth
 *.ckpt
 
