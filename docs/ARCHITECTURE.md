@@ -71,7 +71,8 @@ The [visualizer](../src/visualizer/README.md) starts the placer in a separate
 process. Its optional event sink sends placement deltas, scores, checkpoints
 and rollbacks through a bounded queue. The consumer writes schema-v1 JSONL
 before rendering, so pausing the dashboard preserves the trace. Replay
-supports partial traces and H.264 export.
+supports partial traces and H.264 export. The [IBM10 example](../src/visualizer/README.md#launch)
+includes a recorded trace and video from an earlier run.
 
 By default, live mode bypasses the DREAMPlace position cache to show
 optimizer motion. The bridge converts sampled lower-left positions to
@@ -265,7 +266,9 @@ forming or storing a Hessian. A non-positive BB step falls back to the predicted
 Lipschitz step. A clean checkout can reproduce the local CUDA 12.1 build with
 `scripts/dreamplace/bootstrap.sh all`. The bootstrap pins Python 3.10.20 and
 all installed Python dependencies, plus 113 toolchain archives with checksums
-in `environment-linux-64.lock`. It initializes its own source repository even
+in [environment-linux-64.lock](../scripts/dreamplace/environment-linux-64.lock).
+Preflight checks the installed toolchain against this same lock.
+The bootstrap initializes its own source repository even
 inside the parent checkout and supports fresh or recorded local source revisions.
 The CUDA-12 CUB patch, runtime-fixes patch, and progress patch are applied before
 building. The runtime patch captures existing zero-filler handling, the optional

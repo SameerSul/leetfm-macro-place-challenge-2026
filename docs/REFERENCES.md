@@ -716,11 +716,10 @@ operator or establishes a new VivaPlace score.
 
 ## Direct Python and Build Dependencies
 
-These are the principal direct packages and build tools declared by the root
-project or the reproducible DREAMPlace bootstrap. Exact versions and artifact
-hashes are authoritative in `pyproject.toml`, `uv.lock`,
-`scripts/dreamplace/requirements.txt`, and
-`scripts/dreamplace/environment.yml`.
+The root project declares dependencies in [pyproject.toml](../pyproject.toml)
+and locks versions in [uv.lock](../uv.lock). DREAMPlace uses separate
+[Python requirements](../scripts/dreamplace/requirements.txt) and a
+[Linux toolchain lock](../scripts/dreamplace/environment-linux-64.lock).
 
 | Category | Projects |
 | --- | --- |

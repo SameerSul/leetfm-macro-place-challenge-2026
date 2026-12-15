@@ -6,7 +6,12 @@ runs and replays its delta-encoded traces. It is separate from evaluator
 
 ## Launch
 
+Watch the [IBM10 demo](../../demo.mp4) or replay the [recorded trace](../../ibm10-visualizer.jsonl)
+from the repository root. The recording shows an earlier version of the placer.
+
 ```bash
+uv run --extra visualizer python src/visualizer/main.py --replay ibm10-visualizer.jsonl
+
 # IBM or NG45 design
 uv run --extra visualizer python src/visualizer/main.py --benchmark ibm10
 uv run --extra visualizer python src/visualizer/main.py --benchmark nvdla
@@ -29,7 +34,7 @@ uv run --extra visualizer python src/visualizer/main.py \
 
 # Headless-friendly H.264 MP4 export; 0.1 is 10× slower and 0.02 is 50× slower
 QT_QPA_PLATFORM=offscreen uv run --extra visualizer python src/visualizer/main.py \
-  --replay ml_data/visualizer/ibm10 --export-mp4 demo.mp4 --export-speed 0.1
+  --replay ibm10-visualizer.jsonl --export-mp4 ml_data/visualizer/ibm10.mp4 --export-speed 0.1
 ```
 
 Live traces default to
