@@ -1,17 +1,11 @@
-"""Offline guided transformer sweeps with soft hierarchy margins."""
+"""Eight spatially ranked sweeps with soft margins and exact contract checks."""
 
-import argparse
-import json
-from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 import torch
 
-from run_hierarchy_gnn import read_snapshot
-from run_consensus_placement import average, load_ensemble
-from train_hierarchy_spatial import VALIDATION
-from replay_cluster_tiles import contract_for, load
+from placer.learning.spatial import rank_candidates
 from placer.learning.hierarchy_data import pack, propose, partition_keys
 from placer.local_search.cluster_tile_rearrange import _leaf_units, _tail_view
 from placer.scoring.exact import _exact_proxy
@@ -19,14 +13,6 @@ from placer.scoring.incremental import IncrementalScorer
 from placer.shared.geometry import hard_api_legal
 from macro_place.utils import validate_placement
 from utils import constants as const
-
-
-def evaluation_split(names, train):
-    overlap = sorted(set(names).intersection(train))
-    if overlap:
-        raise ValueError(f"evaluation includes checkpoint training designs: {', '.join(overlap)}")
-    # Outside the recorded split, a design name alone cannot establish a fresh holdout.
-    return {name: "reused_validation" if name in VALIDATION else "unverified" for name in names}
 
 
 def excess(xy, boxes, cell):
@@ -93,44 +79,18 @@ def search_units(hierarchy, movable, n, scorer):
     return units
 
 
-def ranked(
-    engine, hierarchy, benchmark, xy, boxes, field, units, cell, canvas, policy=None, stats=None
-):
-    # Use canvas bounds for generation but keep the original margins in the learned features.
+def ranked(model, hierarchy, benchmark, xy, boxes, field, units, cell, canvas):
+    """Generate across the canvas but keep original margins in the learned features."""
     bounds = np.tile([0, 0, *canvas], (len(xy), 1))
     moves, _ = propose(hierarchy, benchmark, xy, bounds, field, units)
     if not moves:
         return []
-    if engine is None:
-        scores = np.zeros(len(moves), dtype=np.float32)
-    else:
-        batch = pack(hierarchy, benchmark, xy, boxes, field, moves)
-        with torch.inference_mode():
-            logits = average(engine, batch, canvas, hierarchy.location_graph)
-            if policy is None:
-                scores = logits.numpy()
-            else:
-                from hierarchy_unit_policy import generate
-
-                count = len(moves)
-                moves, scores = generate(policy, batch, moves, logits, xy, canvas)
-                if stats is not None:
-                    stats["generated"] = len(moves) - count
-    if not np.isfinite(scores).all():
-        raise ValueError("nonfinite consensus scores")
+    batch = pack(hierarchy, benchmark, xy, boxes, field, moves)
+    scores = rank_candidates(model, batch, canvas, hierarchy.location_graph)
     cost = np.array([excess(m.targets, boxes[m.indices], cell).sum() for m in moves])
     return [
         moves[i] for i in np.argsort(const.HIER_MARGIN_LOGIT_PENALTY * cost - scores, kind="stable")
     ]
-
-
-def expansion_divisor(history, before):
-    """Thin optional targets after two small exact gains. Preserve every source."""
-    if len(history) < 2:
-        return 1
-    base = history[-3]["score"] if len(history) > 2 else before
-    middle, last = history[-2]["score"], history[-1]["score"]
-    return 4 if middle >= base * 0.999 and last >= middle * 0.999 else 1
 
 
 def sweep(
@@ -141,9 +101,7 @@ def sweep(
     cell,
     canvas,
     sizes,
-    fence,
     radius,
-    divisor=1,
 ):
     """Visit disjoint sources in model order and evaluate their targets against live routing."""
     n = scorer.n_hard
@@ -170,7 +128,7 @@ def sweep(
                 if idx[0] < n or len(idx) > 1
                 else (radius, radius * 0.25, radius * 3)
             )
-            offsets = np.vstack([directions * r for r in scales[::divisor]])
+            offsets = np.vstack([directions * r for r in scales])
             local = xy[idx] + offsets[:, None, :] * cell
             if len(idx) == 1:
                 # Approach the nearest cell boundary from both sides at API precision.
@@ -182,8 +140,6 @@ def sweep(
             (targets >= sizes[idx] / 2) & (targets <= canvas - sizes[idx] / 2), axis=(1, 2)
         )
         outside = excess(targets, boxes[idx], cell).sum(1)
-        if fence:
-            valid &= outside == 0
         hard = idx < n
         if len(idx) == 1 and hard[0]:
             half = sizes[:n].astype(np.float32) / 2
@@ -338,26 +294,19 @@ def finalize(initial, xy, benchmark, allowed, exact):
     return best, exact(best)
 
 
-def sweep_radii(rounds):
-    if not 1 <= rounds <= len(const.HIER_MARGIN_RADII):
-        raise ValueError(f"expected between 1 and {len(const.HIER_MARGIN_RADII)} rounds")
-    return const.HIER_MARGIN_RADII[:rounds]
-
-
-def run(engine, args, name, policy=None):
-    radii = sweep_radii(args.rounds)
-    data = read_snapshot(args.inputs / f"{name}_final.pkl", final=True)
-    benchmark, plc = load(name)
-    hierarchy = data["hierarchy"]
+def refine_margins(
+    model, hard, soft, benchmark, plc, hierarchy, contract, *, hard_region, soft_region
+):
+    """Start at the validated post-ranking floor and return a fresh float32 score."""
     canvas = np.array([benchmark.canvas_width, benchmark.canvas_height])
     sizes = benchmark.macro_sizes.numpy().astype(float)
     n = benchmark.num_hard_macros
     fixed = benchmark.macro_fixed.numpy()
-    boxes = np.vstack([data["hard_region"], data["region"]])
+    boxes = np.vstack([hard_region, soft_region])
     boxes[:, :2] = np.maximum(boxes[:, :2], sizes / 2)
     boxes[:, 2:] = np.minimum(boxes[:, 2:], canvas - sizes / 2)
-    contract = contract_for(data, benchmark)
-    initial = np.vstack([data["hard"], data["soft"]]).astype(float)
+    initial = np.vstack([hard, soft]).astype(np.float32).astype(float)
+    full_exact_scored = 0
 
     def allowed(xy):
         return (
@@ -370,6 +319,8 @@ def run(engine, args, name, policy=None):
         )
 
     def exact(xy):
+        nonlocal full_exact_scored
+        full_exact_scored += 1
         plc._last_pos_cache = None
         value = float(_exact_proxy(torch.from_numpy(xy.astype(np.float32)), benchmark, plc))
         if not np.isfinite(value):
@@ -381,24 +332,22 @@ def run(engine, args, name, policy=None):
     xy = initial
     score = before = exact(xy)
     history = []
-    for step, radius in enumerate(radii):
+    initial_excess = None
+    for step, radius in enumerate(const.HIER_MARGIN_RADII):
         start = perf_counter()
         hierarchy.location_graph.synchronize(xy[:n], xy[n:])
-        exact(xy)
+        if step:
+            exact(xy)
         scorer = IncrementalScorer(plc, benchmark, xy.astype(np.float32))
         if step == 0:
             units = search_units(hierarchy, ~fixed, n, scorer)
         field = _tail_view(scorer)["field"]
         cell = canvas / field.shape[::-1]
-        stats = {}
-        moves = ranked(
-            engine, hierarchy, benchmark, xy, boxes, field, units, cell, canvas, policy, stats
-        )
+        if initial_excess is None:
+            initial_excess = excess(initial, boxes, cell)
+        moves = ranked(model, hierarchy, benchmark, xy, boxes, field, units, cell, canvas)
         ranked_at = perf_counter()
-        divisor = expansion_divisor(history, before) if args.adaptive else 1
-        changes, tested = sweep(
-            scorer, xy, moves, boxes, cell, canvas, sizes, args.fence, radius, divisor=divisor
-        )
+        changes, tested = sweep(scorer, xy, moves, boxes, cell, canvas, sizes, radius)
         scored_at = perf_counter()
         centers = xy.copy()
         for cid, members in hierarchy.cluster_softs.items():
@@ -408,100 +357,33 @@ def run(engine, args, name, policy=None):
                 ].mean(axis=0)
         xy, score, kept = retain(xy, changes, n, allowed, exact, score, centers)
         contacts = 0
-        if step + 1 == len(radii):
+        if step + 1 == len(const.HIER_MARGIN_RADII):
             corrected, score = finalize(initial, xy, benchmark, allowed, exact)
             contacts = int(np.any(corrected != xy, axis=1).sum())
             xy = corrected
         outside = excess(xy, boxes, cell)
         row = dict(
             step=step,
-            expansion_divisor=divisor,
             radius=radius,
             penalty=const.HIER_MARGIN_WEIGHT,
             corrected=contacts,
             ranked=len(moves),
-            **stats,
             tested=tested,
             proposed=len(changes),
             retained=kept,
             predicted=sum(c[2] for c in changes),
             score=score,
-            gain=1 - score / before,
+            gain=1 - score / before if before else 0.0,
             outside=int(np.count_nonzero(outside)),
-            max_extra_cells=float(np.maximum(0, outside - excess(initial, boxes, cell)).max()),
+            max_extra_cells=float(np.maximum(0, outside - initial_excess).max()),
             rank_s=ranked_at - start,
             search_s=scored_at - ranked_at,
             audit_s=perf_counter() - scored_at,
         )
-        print(name, row, flush=True)
         history.append(row)
-    if not allowed(xy) or abs(exact(xy) - score) > 1e-7:
-        raise ValueError("final verification failed")
-    np.save(args.out / f"{name}.npy", xy.astype(np.float32))
-    return dict(name=name, before=before, after=score, history=history)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("inputs", "trial", "out"):
-        parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--fence", action="store_true")
-    parser.add_argument("--rounds", type=int, default=len(const.HIER_MARGIN_RADII))
-    parser.add_argument(
-        "--adaptive", action="store_true", help="thin extra targets after low retained gains"
-    )
-    parser.add_argument(
-        "--policy", type=Path, help="unit decoder trained on the selected spatial model"
-    )
-    ranker = parser.add_mutually_exclusive_group()
-    ranker.add_argument("--single", type=int, choices=(0, 1), help="use one frozen spatial ranker")
-    ranker.add_argument(
-        "--zero-logits",
-        action="store_true",
-        help="keep the margin penalty and stable proposal order",
-    )
-    parser.add_argument("names", nargs="+")
-    args = parser.parse_args()
-    try:
-        radii = sweep_radii(args.rounds)
-    except ValueError as error:
-        parser.error(str(error))
-    if len(set(args.names)) != len(args.names) or any(
-        Path(n).name != n or n == ".." for n in args.names
-    ):
-        parser.error("expected distinct design names")
-    torch.set_num_threads(1)
-    if args.policy and args.single is None:
-        parser.error("--policy requires its parent --single")
-    engine, lineage = load_ensemble(args.trial, args.single)
-    policy = None
-    if args.policy:
-        from train_hierarchy_unit_policy import load_policy
-        from run_hierarchy_training_trials import sha
-
-        policy = load_policy(args.policy, lineage).cuda()
-        lineage["policy"] = dict(sha256=sha(args.policy), control=policy.control)
-    split = evaluation_split(args.names, lineage["train"])
-    if args.zero_logits:
-        engine = None
-    args.out.mkdir(parents=True, exist_ok=False)
-    (args.out / "manifest.json").write_text(
-        json.dumps(
-            dict(
-                lineage=lineage,
-                evaluation_split=split,
-                config=vars(args),
-                radii=radii,
-                margin_weight=const.HIER_MARGIN_WEIGHT,
-            ),
-            default=str,
-            indent=2,
-        )
-    )
-    with (args.out / "results.jsonl").open("x") as output:
-        for name in args.names:
-            print(
-                json.dumps(run(engine, args, name, policy), allow_nan=False),
-                file=output,
-                flush=True,
-            )
+    xy = xy.astype(np.float32).astype(float)
+    verified = exact(xy)
+    if not allowed(xy) or abs(verified - score) > 1e-7 or verified > before:
+        raise ValueError("final sweep verification failed")
+    hierarchy.location_graph.synchronize(xy[:n], xy[n:])
+    return xy[:n], xy[n:], before, verified, history, full_exact_scored

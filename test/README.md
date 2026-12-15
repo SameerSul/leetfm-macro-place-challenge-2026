@@ -23,7 +23,9 @@ PyTorch 2.4 CUDA smoothing kernel does not implement.
   for research dependencies, checkpoint schemas and frozen selection gates.
   Encoder training and replay support only the transformer. Shared encoder and
   proposal code lives under `src/placer/learning/`; `test_transformer_refinement.py`
-  checks the production pass's protections, exact quotas and rollback.
+  checks the production ranker, exact quotas and rollback.
+  `test_margin_refinement.py` checks the eight sweeps, soft guides, protected
+  units, contact repair and final score synchronization.
 
 Use `diagnostic/run_speed_comparison.py --out <directory> <names...>` for
 full-precision evaluator results, coordinates and trace capture. Its
@@ -31,9 +33,3 @@ full-precision evaluator results, coordinates and trace capture. Its
 and compare runs. `run_algorithm_comparison.py` adds archived-source replay;
 `run_dreamplace_cuda_comparison.py` adds backend comparison and final-input
 capture. All share the existing evaluation runner.
-
-The cleanup removes the standalone `run_proxy_comparison.py` runner, the
-September 9 `verify_speed_kernels.py` timing script tied to archived sources,
-basic challenge-framework smoke tests, and committed example PNGs. Distinct
-scoring, legality, contract and research checks remain. Historical experiment
-artifacts and generated benchmark inputs are preserved.

@@ -1,4 +1,4 @@
-"""Safety checks for the offline transformer sweep and its margin control."""
+"""Safety checks for the production spatial sweeps."""
 
 from types import SimpleNamespace
 import numpy as np
@@ -6,33 +6,26 @@ import pytest
 
 from test_hierarchy_gnn import fixture
 from placer.learning.hierarchy_data import Candidate
-from run_margin_refinement import (
-    evaluation_split,
+from utils import constants as const
+from placer.learning.margins import (
     excess,
-    expansion_divisor,
     ranked,
     retain,
     search_units,
     sweep,
-    sweep_radii,
 )
-
-
-def test_evaluation_rejects_training_and_never_assumes_freshness():
-    with pytest.raises(ValueError, match="ibm02"):
-        evaluation_split(["ibm01", "ibm02"], ["ibm02"])
-    assert evaluation_split(["ibm01", "new"], ["ibm02"]) == {
-        "ibm01": "reused_validation",
-        "new": "unverified",
-    }
 
 
 def test_zero_logits_keeps_margin_penalty_and_stable_ties(monkeypatch):
     xy = np.array([[1.0, 1.0]])
     boxes = np.array([[0, 0, 2, 2]])
     moves = [Candidate(np.array([0]), np.array([[x, 1.0]]), "relocate", 0) for x in (4, 2, 1, 3)]
-    monkeypatch.setattr("run_margin_refinement.propose", lambda *args: (moves, None))
-    ordered = ranked(None, None, None, xy, boxes, None, None, np.ones(2), [5, 5])
+    monkeypatch.setattr("placer.learning.margins.propose", lambda *args: (moves, None))
+    monkeypatch.setattr("placer.learning.margins.pack", lambda *args: None)
+    monkeypatch.setattr("placer.learning.margins.rank_candidates", lambda *args: np.zeros(4))
+    ordered = ranked(
+        None, SimpleNamespace(location_graph=None), None, xy, boxes, None, None, np.ones(2), [5, 5]
+    )
     assert [move.targets[0, 0] for move in ordered] == [2, 1, 3, 4]
 
 
@@ -76,7 +69,7 @@ def test_complete_units_and_protected_roles():
     assert all(not set(unit).intersection({5, 6, 7, 8}) for unit in groups())
 
 
-def test_soft_excess_and_fenced_control():
+def test_soft_excess_penalizes_without_fencing():
     xy = np.array([[1.0, 1.0], [4.0, 4.0]])
     boxes = np.array([[0, 0, 2, 2], [3, 3, 5, 5]])
     np.testing.assert_allclose(excess([[1, 1], [7, 1]], boxes, [2, 1]), [0, 3])
@@ -91,7 +84,7 @@ def test_soft_excess_and_fenced_control():
         commit_move_group=lambda *a: committed.append(a),
     )
 
-    def search(fence):
+    def search():
         return sweep(
             scorer,
             xy,
@@ -100,19 +93,17 @@ def test_soft_excess_and_fenced_control():
             np.ones(2),
             np.array([10.0, 10.0]),
             np.ones_like(xy),
-            fence,
             0.5,
         )
 
-    assert search(True)[0] == []
-    changes, count = search(False)
+    changes, count = search()
     assert len(changes) == len(committed) == 1 and count > 1
     np.testing.assert_array_equal(changes[0][1], [[6, 4]])
-    assert reverted == [0, 0]
+    assert reverted == [0]
     scorer._trial_many_at_soft = lambda *args: np.array([np.nan])
     with pytest.raises(ValueError, match="nonfinite"):
-        search(False)
-    assert reverted == [0, 0, 0]
+        search()
+    assert reverted == [0, 0]
 
 
 def test_split_rechecks_interactions_and_never_partially_applies_a_bundle():
@@ -139,7 +130,7 @@ def test_split_rechecks_interactions_and_never_partially_applies_a_bundle():
 
 
 def test_rounded_corner_contact_must_pass_center_check():
-    from run_margin_refinement import separate_contacts
+    from placer.learning.margins import separate_contacts
     from placer.shared.geometry import hard_api_legal
 
     xy = np.array([[12.0, 23.12], [12.0, 24.0]], dtype=np.float32)
@@ -154,12 +145,8 @@ def test_rounded_corner_contact_must_pass_center_check():
     assert np.diff(legal.astype(np.float32)[:, 1])[0] >= sizes[:, 1].sum() / 2
 
 
-def test_only_the_original_eight_guided_sweeps_are_available():
-    assert sweep_radii(8) == (2, 0.5, 4, 0.25, 1.5, 0.125, 3, 0.0625)
-    assert sweep_radii(2) == (2, 0.5)
-    for invalid in (-1, 0, 9, 24, 34):
-        with pytest.raises(ValueError, match="between 1 and 8"):
-            sweep_radii(invalid)
+def test_production_sweep_order():
+    assert const.HIER_MARGIN_RADII == (2, 0.5, 4, 0.25, 1.5, 0.125, 3, 0.0625)
 
 
 def test_guided_targets_preserve_bundle_offsets():
@@ -175,26 +162,69 @@ def test_guided_targets_preserve_bundle_offsets():
         n_hard=1, visualizer_metrics=lambda: dict(proxy=1.0), score_move_group=score
     )
 
-    def count(divisor=1):
-        return sweep(
-            scorer,
-            xy,
-            moves,
-            boxes,
-            np.ones(2),
-            np.array([14.0, 14.0]),
-            np.ones_like(xy),
-            False,
-            1.0,
-            divisor=divisor,
-        )[1]
-
-    assert count() == 17
-    assert count(4) == 9
+    _, tested = sweep(
+        scorer, xy, moves, boxes, np.ones(2), np.array([14.0, 14.0]), np.ones_like(xy), 1.0
+    )
+    assert tested == 17
 
 
-def test_expansion_recovers_after_retained_gain():
-    history = []
-    for score, expected in [(0.9999, 1), (0.9998, 4), (0.99, 1), (0.99, 1), (0.99, 4)]:
-        history.append(dict(score=score))
-        assert expansion_divisor(history, 1.0) == expected
+def test_eight_live_sweeps_share_one_model_and_preserve_the_last_valid_floor(monkeypatch):
+    import torch
+    from placer.learning import margins
+
+    xy = np.array([[2.0, 2.0], [3.0, 3.0]])
+    benchmark = SimpleNamespace(
+        num_macros=2,
+        num_hard_macros=1,
+        canvas_width=15,
+        canvas_height=15,
+        macro_fixed=torch.tensor([True, False]),
+        macro_positions=torch.tensor(xy).float(),
+        macro_sizes=torch.ones(2, 2),
+    )
+    calls, scores, synchronized = [], [], []
+    graph = SimpleNamespace(synchronize=lambda h, s: synchronized.append(np.vstack([h, s])))
+    hierarchy = SimpleNamespace(location_graph=graph, cluster_softs={})
+    model = object()
+
+    def exact(api, _, plc):
+        assert plc._last_pos_cache is None
+        plc._last_pos_cache = api.numpy().copy()
+        scores.append(plc._last_pos_cache)
+        return 20 - float(api[1, 0])
+
+    def proposals(engine, _, bench, current, *args):
+        assert engine is model and bench is benchmark
+        calls.append(current.copy())
+        return []
+
+    def propose_shift(scorer, floor, *args):
+        target = floor[1:] + [1.0, 0.0]
+        return [(np.array([1]), target, 1.0)], 1
+
+    monkeypatch.setattr(margins, "_exact_proxy", exact)
+    monkeypatch.setattr(margins, "IncrementalScorer", lambda *args: None)
+    monkeypatch.setattr(margins, "_tail_view", lambda _: {"field": np.ones((3, 3))})
+    monkeypatch.setattr(margins, "search_units", lambda *args: {})
+    monkeypatch.setattr(margins, "ranked", proposals)
+    monkeypatch.setattr(margins, "sweep", propose_shift)
+    # The soft macro may leave its guide, but its active contract stops it at x=8.
+    region = np.array([[0.0, 0.0, 4.0, 4.0]])
+    hard, soft, before, after, history, count = margins.refine_margins(
+        model,
+        xy[:1],
+        xy[1:],
+        benchmark,
+        SimpleNamespace(),
+        hierarchy,
+        lambda h, s: s[0, 0] <= 8,
+        hard_region=region,
+        soft_region=region,
+    )
+    assert [row["radius"] for row in history] == list(const.HIER_MARGIN_RADII)
+    assert [floor[1, 0] for floor in calls] == [3, 4, 5, 6, 7, 8, 8, 8]
+    assert before == 17 and after == 12 and count == len(scores)
+    np.testing.assert_array_equal(hard, xy[:1])
+    np.testing.assert_array_equal(soft, [[8.0, 3.0]])
+    for floor in (scores[-1], synchronized[-1]):
+        np.testing.assert_array_equal(floor, np.vstack([hard, soft]))

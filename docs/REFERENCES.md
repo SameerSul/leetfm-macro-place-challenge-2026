@@ -16,8 +16,7 @@ Status terms used below:
 - **Research context**: the paper motivates an investigation or comparison,
   but VivaPlace does not claim to implement its algorithm.
 - **Historical**: the technique was evaluated and rejected or its code was
-  removed; it remains cited because the experiment is recorded in
-  `PROGRESS.md`.
+  removed. The full experiment log is archived at `d9c8c74:docs/PROGRESS.md`.
 - **Future reference**: the paper is named in an open issue but its method is
   not implemented.
 
@@ -37,7 +36,7 @@ presented as VivaPlace measurements or forecasts.
    [extended TCAD paper](https://doi.org/10.1109/TCAD.2020.3003843).
    VivaPlace uses the pinned DREAMPlace global placer through
    `src/dreamplace_bridge/`; DREAMPlace legalization and detailed placement are
-   disabled. The [September 9 backend trial](PROGRESS.md)
+   disabled. The [September 9 backend trial](PROGRESS.md#historical-results)
    exposes the existing CUDA implementation as an opt-in backend. CPU remains
    the default; that trial's measured results are separate from paper speedups.
 
@@ -302,14 +301,14 @@ related-work results are not confused with VivaPlace's measured results.
     hierarchy-leaf B*-tree/contour seed was tested on 2026-08-11 and removed
     after selecting on 0/17 IBM designs; it did not copy or reproduce the
     upstream evolutionary packing implementation. See the
-    [historical experiment record](PROGRESS.md).
+    [historical experiment record](PROGRESS.md#historical-results).
 
 29. **PyTorch sparse graph operations and reproducibility — rejected experiment, retired.**
     PyTorch contributors, “torch.sparse.mm” and “Reproducibility,” PyTorch 2.10
     online documentation, accessed 2026-09-11; no paginated venue or DOI.
     [Sparse multiplication](https://docs.pytorch.org/docs/2.10/generated/torch.sparse.mm.html),
     [reproducibility](https://docs.pytorch.org/docs/2.10/notes/randomness.html).
-    The offline [GPU graph comparison](PROGRESS.md)
+    The offline [GPU graph comparison](PROGRESS.md#historical-results)
     tested CSR sparse multiplication for batched ownership affinity. It checked
     exact weights and frontier ordering separately because CPU/CUDA numerical
     agreement is not guaranteed. These APIs do not replace the production
@@ -323,7 +322,7 @@ related-work results are not confused with VivaPlace's measured results.
     DREAMPlace-based Macro Placement,” ISPD 2023, pp. 149–157.
     [DOI](https://doi.org/10.1145/3569052.3578923),
     [NVIDIA author paper](https://d1qx31qr3h6wln.cloudfront.net/publications/AutoDMP.pdf).
-    The GPU placement experiments (see the historical GPU entries in [PROGRESS.md](PROGRESS.md)) reused
+    The GPU placement experiments (see the historical GPU entries in [PROGRESS.md](PROGRESS.md#historical-results)) reused
     DREAMPlace's RUDY and area adjustment and independently added moving macro
     blockage demand. That ineffective seed wrapper was retired on September 12;
     the shared occupancy math remains in the promising soft-refinement replay. They do not reproduce AutoDMP's capacity-denominator
@@ -337,17 +336,17 @@ related-work results are not confused with VivaPlace's measured results.
     PyTorch contributors, “torch.segment_reduce,” PyTorch 2.10 online
     documentation, accessed 2026-09-11; no paginated venue or DOI.
     [API documentation](https://docs.pytorch.org/docs/2.10/generated/torch.segment_reduce.html).
-    The offline soft-refinement experiment (see the historical GPU entries in [PROGRESS.md](PROGRESS.md))
+    The offline soft-refinement experiment (see the historical GPU entries in [PROGRESS.md](PROGRESS.md#historical-results))
     reuses segmented extrema and sums for differentiable physical-net
     wirelength and routing demand. CPU/CUDA numerical and gradient checks
     precede fresh exact output validation; this is not a production scorer.
-    The September 12 follow-up (see the historical GPU entries in [PROGRESS.md](PROGRESS.md)) compares
+    The September 12 follow-up (see the historical GPU entries in [PROGRESS.md](PROGRESS.md#historical-results)) compares
     earlier checkpoints and weights the same differentiable route demand with
     VivaPlace's existing exact baseline congestion-tail derivatives. That
     guidance is an independent repository adaptation, not a PyTorch method or
     a claim that rectangular-route gradients are exact.
 
-32. **Disjoint graph batching — offline transformer research.** PyTorch
+32. **Disjoint graph batching — production transformer.** PyTorch
     Geometric contributors, “Advanced Mini-Batching,” PyG 2.9 online
     documentation, accessed 2026-11-25; no paginated venue or DOI.
     [Official documentation](https://pytorch-geometric.readthedocs.io/en/latest/advanced/batching.html).
@@ -366,7 +365,7 @@ related-work results are not confused with VivaPlace's measured results.
     reproducing the paper's neighbor sampler or unsupervised training.
     No results from the paper are VivaPlace measurements or forecasts.
 
-34. **PyTorch indexed aggregation — offline transformer research.** PyTorch
+34. **PyTorch indexed aggregation — production transformer.** PyTorch
     contributors, “torch.Tensor.index_add_,” PyTorch 2.9 online documentation,
     accessed 2026-11-25; no paginated venue or DOI.
     [Official API](https://docs.pytorch.org/docs/2.9/generated/torch.Tensor.index_add_.html).
@@ -374,7 +373,7 @@ related-work results are not confused with VivaPlace's measured results.
     and candidate pooling. CUDA reductions may differ in
     floating-point accumulation order; equivalence tests use tolerances.
 
-35. **Graphormer structural attention — research-only, independently adapted.**
+35. **Graphormer structural attention — independently adapted in production.**
     Chengxuan Ying, Tianle Cai, Shengjie Luo, Shuxin Zheng, Guolin Ke, Di He,
     Yanming Shen, and Tie-Yan Liu, “Do Transformers Really Perform Badly for
     Graph Representation?,” *Advances in Neural Information Processing
@@ -388,22 +387,24 @@ related-work results are not confused with VivaPlace's measured results.
     shortest-path edge-feature averaging, training corpus, or reported results.
     Macro-level attention stays inside existing leaf/child components; it never creates
     hierarchy edges. Source results are not VivaPlace measurements or forecasts.
-    The later [global hierarchy scan](HIERARCHY_EXPERIMENTS.md#global-hierarchy-scans-and-guarded-transfers-2026-11-27)
+    The later [global hierarchy scan](HIERARCHY_EXPERIMENTS.md#retired-experiments)
     reuses the attention block over component tokens, with complete-net routing
     biases including high-fanout nets. That routing-only context does not create
     structural hierarchy edges. Its exact proposal search and ownership gates
     are independent VivaPlace adaptations, not results reported by this paper.
 
-36. **PyTorch scaled dot-product attention — research-only hierarchy transformer.**
+36. **PyTorch scaled dot-product attention — production hierarchy transformer.**
     PyTorch contributors, “scaled_dot_product_attention,” PyTorch 2.4.1 runtime
     API and versioned source, accessed 2026-11-26; no paginated venue or DOI.
     [Versioned source](https://github.com/pytorch/pytorch/blob/v2.4.1/torch/nn/functional.py).
-    The [offline transformer](HIERARCHY_EXPERIMENTS.md) uses additive learned
-    graph/geometry bias and padding-key masks with zero attention dropout.
-    Size buckets batch independent components without allocating a whole-floor
-    attention matrix. CPU/CUDA tests check predictions, gradients, padding,
-    permutation invariance, and component isolation; no additional attention
-    dependency or production inference path is introduced.
+    The [production encoder](ARCHITECTURE.md#spatial-transformer-refinement)
+    adds learned geometry and graph biases to attention within each padded
+    hierarchy component. It masks padding keys before combining values.
+
+The following policy and training references document historical experiments
+and possible future work. The production spatial ranker uses supervised weights.
+See the [archive](HIERARCHY_EXPERIMENTS.md#retired-experiments) for the original
+protocols and results.
 
 37. **REINFORCE — research-only hierarchy policy fine-tuning.** Ronald J.
     Williams, “Simple statistical gradient-following algorithms for
@@ -488,7 +489,7 @@ related-work results are not confused with VivaPlace's measured results.
     PMLR 15, pp. 627–635.
     [Primary proceedings](https://proceedings.mlr.press/v15/ross11a.html).
     Motivates aggregating expert labels on states encountered by the current
-    policy. The [serial training trial](HIERARCHY_EXPERIMENTS.md#serial-keepdrop-trials-2026-11-27)
+    policy. The [serial training trial](HIERARCHY_EXPERIMENTS.md#retired-experiments)
     labels a finite menu on saved policy visits. This independent adaptation
     has neither the paper's expert nor its theoretical guarantees; it is offline
     and fails the local two-seed validation gate. The rejected data treatment
@@ -498,7 +499,7 @@ related-work results are not confused with VivaPlace's measured results.
     Christodoulou, “Soft Actor-Critic for Discrete Action Settings,” arXiv
     preprint 1910.07207, 2019; no publisher pagination.
     [Primary author paper](https://arxiv.org/abs/1910.07207).
-    The [serial learner trial](HIERARCHY_EXPERIMENTS.md#discrete-sac-trial)
+    The [serial learner trial](HIERARCHY_EXPERIMENTS.md#retired-experiments)
     independently adapts categorical actor updates, twin candidate critics and
     target networks with fixed temperature, exact legal masks and a finite
     undiscounted horizon. CPU/CUDA checks cover update mechanics; no published
@@ -531,16 +532,16 @@ related-work results are not confused with VivaPlace's measured results.
     Optimization Algorithms,” arXiv preprint 1707.06347, 2017; no publisher
     pagination. [Primary author paper](https://arxiv.org/abs/1707.06347).
     Clipped policy updates allow several minibatch passes over a collected
-    rollout batch. The [serial control](HIERARCHY_EXPERIMENTS.md#ppogae-control)
+    rollout batch. The [serial control](HIERARCHY_EXPERIMENTS.md#retired-experiments)
     independently adapts clipped categorical updates to exact saved legal menus.
     CPU/CUDA mechanics pass. VivaPlace's separate two-seed native trial retains
     a small IBM18 gain; this is a local result, not a forecast from the paper.
-    The later [coordinate generator](HIERARCHY_EXPERIMENTS.md#direct-hierarchy-placement-generator-2026-11-27)
+    The later [coordinate generator](HIERARCHY_EXPERIMENTS.md#retired-experiments)
     independently combines categorical hierarchy choice and Gaussian latent
     coordinates with PPO. Likelihoods use raw actions, while deterministic
     feasibility repair affects the rewarded placement. That first generative
     adaptation loses quality despite lower rollout time and is not selected.
-    The [global-scan continuation](HIERARCHY_EXPERIMENTS.md#global-hierarchy-scans-and-guarded-transfers-2026-11-27)
+    The [global-scan continuation](HIERARCHY_EXPERIMENTS.md#retired-experiments)
     independently uses a joint Gaussian action across all generated proposals.
     Exact selection and repair are deterministic environment operations; the
     PPO likelihood includes the complete raw action, rather than only its
@@ -548,7 +549,7 @@ related-work results are not confused with VivaPlace's measured results.
     Its first two-seed trial rejects retraining because only one seed improves
     on frozen global search; the lower frozen-search proxy uses many more exact
     evaluations. Neither result is a published PPO or GPU-efficiency claim.
-    For the later [stagnation diagnosis](HIERARCHY_EXPERIMENTS.md#stagnation-diagnosis-2026-11-27),
+    For the later [stagnation diagnosis](HIERARCHY_EXPERIMENTS.md#retired-experiments),
     OpenAI contributors, “Proximal Policy Optimization,” *Spinning Up*
     documentation, accessed 2026-11-27, unpaginated and without a separate DOI,
     [official explanation](https://spinningup.openai.com/en/latest/algorithms/ppo.html),
@@ -613,7 +614,7 @@ related-work results are not confused with VivaPlace's measured results.
     Large synthetic pretraining corpora and guided sampling offer a different
     approach to transfer. This would be a substantial proposal-model change,
     without native guarantees for our hierarchy/margin contract; not implemented.
-    The [direct coordinate experiment](HIERARCHY_EXPERIMENTS.md#direct-hierarchy-placement-generator-2026-11-27)
+    The [direct coordinate experiment](HIERARCHY_EXPERIMENTS.md#retired-experiments)
     shares the motivation for learned placement generation, but implements a
     bounded Gaussian patch policy, not diffusion or the paper's data generator.
 
@@ -655,7 +656,7 @@ related-work results are not confused with VivaPlace's measured results.
     Replaying successful actions motivates mode-conditioned imitation of
     exact-improving atomic placements. The implementation also regresses every
     scored negative counterfactual, without the paper's actor-critic objective.
-    See the [atomic training protocol](HIERARCHY_EXPERIMENTS.md#atomic-training-fixes-2026-11-27).
+    See the [atomic training protocol](HIERARCHY_EXPERIMENTS.md#retired-experiments).
 
 59. **GraphGPS — independently adapted architecture, offline research only.**
     Ladislav Rampášek, Michael Galkin, Vijay Prakash Dwivedi, Anh Tuan Luu,
@@ -678,7 +679,7 @@ related-work results are not confused with VivaPlace's measured results.
     context. Our pin geometry, protected hierarchy, decoder and exact-score
     training are independent adaptations; the source's node-classification
     results do not establish placement gains. See the
-    [cross-net experiment](HIERARCHY_EXPERIMENTS.md#cross-net-context-2026-11-27).
+    [cross-net experiment](HIERARCHY_EXPERIMENTS.md#retired-experiments).
 
 <a id="ref-61"></a>
 
@@ -691,10 +692,10 @@ related-work results are not confused with VivaPlace's measured results.
     existing tensor equations. It claims no placement gain or source-reported
     speedup. The first variant fails API rounding and scalar-index capture;
     the follow-up keeps API/discrete geometry eager. See the
-    [repair experiment](HIERARCHY_EXPERIMENTS.md#iterative-transformer-repair-2026-11-28-active).
+    [repair experiment](HIERARCHY_EXPERIMENTS.md#retired-experiments).
 
 The proposed adaptations and their priorities are recorded in the
-[training methods review](HIERARCHY_EXPERIMENTS.md#training-methods-review-2026-11-27).
+[training methods review](HIERARCHY_EXPERIMENTS.md#retired-experiments).
 References 42–61 are research context, independent experiments, or future work; none adds a production
 operator or establishes a new VivaPlace score.
 

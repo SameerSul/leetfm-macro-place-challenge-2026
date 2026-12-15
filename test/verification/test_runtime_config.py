@@ -54,7 +54,6 @@ def test_placement_and_diagnostics_have_no_environment_configuration():
                 in {
                     ROOT / "test/diagnostic/replay_gpu_soft_refinement.py",
                     ROOT / "test/diagnostic/run_hierarchy_gnn.py",
-                    ROOT / "test/diagnostic/run_hierarchy_rl.py",
                 }
                 and isinstance(parent, ast.Subscript)
                 and isinstance(parent.ctx, ast.Store)

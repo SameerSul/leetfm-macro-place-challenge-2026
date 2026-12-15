@@ -1,9 +1,7 @@
-# eda_io - plug-and-play EDA file I/O for the v2 placer
+# EDA file I/O for VivaPlace
 
-Makes the v2 macro placer usable in any physical-design flow: it accepts the
-standard EDA input formats, runs the current hierarchy-only placer, and emits
-the standard output formats the rest of a toolchain expects. No
-challenge-specific files are needed.
+[`src/place_design.py`](../place_design.py) reads standard EDA inputs and
+returns a placed DEF, placement Tcl, a quality report or a visualization.
 
 ## How it works
 
@@ -17,14 +15,9 @@ SDC ─┤   (merge)   pb + plc  ├─> QoR report .rpt   (report.write_report)
             load_benchmark -> MacroPlacer.place()
 ```
 
-Rather than teaching the placer a second native format, every input
-combination is merged into one neutral `Design` (design.py) and converted to
-the ICCAD04 `netlist.pb.txt` + `initial.plc` pair the whole stack already
-understands (build.py). The standard loader and exact TILOS scorer still work
-unchanged. The placement algorithm itself is the hierarchy path described in
-`docs/ARCHITECTURE.md`. `build_benchmark()` attaches the generated
-ICCAD04 work directory to the benchmark so the hierarchy-only DREAMPlace bridge
-can consume converted LEF/DEF/Verilog designs as well as named challenge cases.
+The importer merges the inputs into a `Design` and writes `netlist.pb.txt`
+and `initial.plc` for the [placement pipeline](../../docs/ARCHITECTURE.md).
+The resulting benchmark carries the work directory for grouped DREAMPlace.
 
 ## Supported inputs (mix freely)
 
@@ -91,15 +84,15 @@ uv run python src/place_design.py \
     --out-def placed.def --out-tcl place_macros.tcl --report qor.rpt
 
 # Verilog netlist + timing weights, Innovus script out
-uv run python .../place_design.py --lef cells.lef --verilog top.v \
+uv run python src/place_design.py --lef cells.lef --verilog top.v \
     --sdc top.sdc --lib cells.lib --out-tcl place.tcl --tcl-dialect innovus
 
 # no DEF at all (die area derived), report + picture
-uv run python .../place_design.py --lef cells.lef --verilog top.v \
+uv run python src/place_design.py --lef cells.lef --verilog top.v \
     --report qor.rpt --vis placed.png
 
 # challenge-format passthrough
-uv run python .../place_design.py --netlist-pb dir/netlist.pb.txt \
+uv run python src/place_design.py --netlist-pb dir/netlist.pb.txt \
     --plc dir/initial.plc --report qor.rpt
 ```
 
@@ -107,9 +100,7 @@ Useful flags: `--workdir <dir>` keeps the converted ICCAD04 files for inspection
 `--top <module>` picks the top module in a multi-module Verilog file,
 `--design-name` overrides the design name.
 
-VivaPlace uses per-pass time limits and exact-score quotas in
-`src/utils/constants.py`. The former `--budget` option was ignored and has been
-removed; this command does not expose an overall placer time-budget override.
+Set per-pass time limits and exact-score quotas in [constants.py](../utils/constants.py).
 
 Python API:
 

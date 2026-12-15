@@ -1,6 +1,7 @@
-"""Replay the frozen prototype or paired spatial training trial against production."""
+"""Replay the frozen prototype or paired spatial training trial against the archived hierarchy control."""
 
 import argparse
+from dataclasses import replace
 import json
 from pathlib import Path
 
@@ -8,13 +9,68 @@ import numpy as np
 import torch
 
 from run_hierarchy_gnn import metrics, source_hashes, verify_replay
-from run_hierarchy_training_trials import gate_results, sha, subset_candidates
-from train_hierarchy_spatial import DATA, VALIDATION, load_sample, load_trial
-from hierarchy_spatial import explain, neighborhoods, score, shared_nets, spatial_attention
+from train_hierarchy_spatial import (
+    DATA,
+    PARENT_SHA256,
+    TRIAL_SEEDS,
+    VALIDATION,
+    load_sample,
+    load_trial,
+    sha,
+)
+from hierarchy_spatial import explain
+from placer.learning.spatial import neighborhoods, score, shared_nets, spatial_attention
 from placer.learning.hierarchy_data import HierarchyBatch, ROOT
-from placer.learning.refinement import _load_model
+from placer.learning.hierarchy_transformer import HierarchyTransformer
 from placer.shared.geometry import hard_api_legal
 from utils import constants as const
+
+
+def subset_candidates(batch, selected):
+    """Keep every context macro while selecting a candidate catalog."""
+    selected = torch.as_tensor(selected, dtype=torch.long, device=batch.x.device)
+    n = len(batch.candidate_group)
+    if (
+        selected.ndim != 1
+        or len(torch.unique(selected)) != len(selected)
+        or torch.any((selected < 0) | (selected >= n))
+    ):
+        raise ValueError("distinct existing candidate indices are required")
+    lookup = torch.full((n,), -1, dtype=torch.long, device=batch.x.device)
+    lookup[selected] = torch.arange(len(selected), device=batch.x.device)
+    moved = lookup[batch.move_candidate] >= 0
+    return replace(
+        batch,
+        candidate_group=batch.candidate_group[selected],
+        candidate_attr=batch.candidate_attr[selected],
+        move_index=batch.move_index[moved],
+        move_candidate=lookup[batch.move_candidate[moved]],
+        move_attr=batch.move_attr[moved],
+    )
+
+
+def gate_results(baseline, controls, variants, minimum_gain):
+    if len(controls) != len(variants) or not controls:
+        raise ValueError("each variant needs a matched training control")
+    if not np.isfinite([baseline, *controls, *variants, minimum_gain]).all() or minimum_gain < 0:
+        raise ValueError("finite proxy values and a nonnegative gain threshold are required")
+    improvements = [min(baseline, c) - v for c, v in zip(controls, variants)]
+    return dict(
+        keep=all(gain > minimum_gain for gain in improvements),
+        gains_over_both_controls=improvements,
+        minimum_gain=minimum_gain,
+    )
+
+
+def load_control():
+    """Load the archived control only when reproducing the matched comparison."""
+    path = ROOT / "ml_data/hierarchy_training_update/20261126/experiment/binary_control/models.pt"
+    if sha(path) != PARENT_SHA256:
+        raise ValueError("unexpected training control")
+    data = torch.load(path, map_location="cpu", weights_only=True)
+    model = HierarchyTransformer()
+    model.load_state_dict(data["models"]["transformer"], strict=True)
+    return model.eval(), PARENT_SHA256, data["train"]
 
 
 def ranking(label, logits, sample):
@@ -110,7 +166,7 @@ def trial_models(directory, digest, train, labels):
     ):
         raise ValueError("training provenance or split mismatch")
     models = {}
-    for seed in const.HIER_RL_TRIAL_SEEDS:
+    for seed in TRIAL_SEEDS:
         if manifest["orders"][str(seed)] != np.random.default_rng(seed).permutation(train).tolist():
             raise ValueError("unexpected training order")
         pair = []
@@ -143,7 +199,7 @@ def main():
     if args.candidate is not None and len(names) != 1:
         parser.error("--candidate requires one design")
     torch.set_num_threads(1)
-    model, digest, train = _load_model(ROOT / const.HIER_TRANSFORMER_CHECKPOINT)
+    model, digest, train = load_control()
     if len(set(names)) != len(names) or set(train).intersection(names):
         parser.error("use unique designs outside the checkpoint training set")
     trials = None
@@ -174,11 +230,11 @@ def main():
                 if not hard_api_legal(xy[:n], benchmark["macro_sizes"][:n].numpy(), canvas):
                     raise ValueError(f"{name} hard API audit failed")
     sources = source_hashes()
+    sources["src/placer/learning/spatial.py"] = sha(ROOT / "src/placer/learning/spatial.py")
     for file in (
         "run_hierarchy_spatial.py",
         "hierarchy_spatial.py",
         "train_hierarchy_spatial.py",
-        "run_hierarchy_training_trials.py",
     ):
         path = Path(__file__).with_name(file)
         sources[str(path.relative_to(ROOT))] = sha(path)
@@ -198,7 +254,7 @@ def main():
         rankings=rankings,
     )
     if trials:
-        seeds = const.HIER_RL_TRIAL_SEEDS
+        seeds = TRIAL_SEEDS
         result["manifest_sha256"] = sha(args.trial / "manifest.json")
         result["gain_from_unconnected"] = [
             means[f"masked_{s}"] - means[f"spatial_{s}"] for s in seeds
@@ -208,7 +264,7 @@ def main():
                 means["parent"],
                 [means[f"control_{s}"] for s in seeds],
                 [means[f"spatial_{s}"] for s in seeds],
-                const.HIER_RL_TRIAL_MIN_GAIN,
+                1e-6,
             )
             result["selected"] = min(trials, key=means.get) if result["gate"]["keep"] else "parent"
     (args.out / "results.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")

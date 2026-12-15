@@ -1,22 +1,37 @@
 """Matched deterministic scratch training for the hierarchy and spatial transformers."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
-from run_hierarchy_rl import configure_training
 from run_hierarchy_gnn import read_snapshot, source_hashes
-from run_hierarchy_training_trials import sha
-from hierarchy_spatial import SpatialTransformer, neighborhoods, shared_nets
+from placer.learning.spatial import SpatialTransformer, neighborhoods, shared_nets, architecture
 from placer.learning.hierarchy_data import HierarchyBatch, ROOT
 from placer.learning.hierarchy_transformer import HierarchyTransformer
-from placer.learning.refinement import _load_model
+from placer.learning.refinement import load_ranker
 from utils import constants as const
 import numpy as np
 import torch
 
 DATA = ROOT / "ml_data/hierarchy_gnn/20261126"
 VALIDATION = ["ibm01", "ibm06", "ibm10", "ibm14", "ibm18"]
+
+
+# The frozen label corpus and matched controls use the original schema-1 parent.
+PARENT_SHA256 = "99063990532522a03e7bd6bd0b6204c1d56fbc04d1f8751d914bc09b35125ea9"
+TRIAL_SEEDS = (0, 1)
+
+
+def configure_training():
+    torch.set_num_threads(1)
+    torch.manual_seed(0)
+    torch.use_deterministic_algorithms(True)
+    torch.set_float32_matmul_precision("highest")
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load_sample(inputs, labels, name):
@@ -43,17 +58,6 @@ def load_sample(inputs, labels, name):
         (benchmark["macro_sizes"].double() / torch.tensor(canvas, dtype=torch.double)).float(),
     )
     return sample, canvas, graph
-
-
-def architecture():
-    return dict(
-        width=const.HIER_GNN_WIDTH,
-        heads=const.HIER_TRANSFORMER_HEADS,
-        exact_hops=const.HIER_TRANSFORMER_EXACT_HOPS,
-        hop_buckets=const.HIER_TRANSFORMER_HOP_BUCKETS,
-        neighbors=const.HIER_SPATIAL_NEIGHBORS,
-        frequencies=const.HIER_SPATIAL_FREQUENCIES,
-    )
 
 
 def load_trial(path, train, arm):
@@ -101,7 +105,7 @@ def fit(model, data, order, pos_weight, label):
 
 def train_trial(out):
     configure_training()
-    _, digest, train = _load_model(ROOT / const.HIER_TRANSFORMER_CHECKPOINT)
+    _, _, train = load_ranker()
     if len(set(train)) != 12 or len(train) != 12 or set(train).intersection(VALIDATION):
         raise ValueError("training requires the original disjoint 12-design split")
     labels = DATA / "full_replay_parallel/labels"
@@ -128,16 +132,15 @@ def train_trial(out):
         raise ValueError("need both positive and negative labels")
     weight = targets.new_tensor((len(targets) - positives) / positives)
     sources = source_hashes()
-    for file in ("train_hierarchy_spatial.py", "hierarchy_spatial.py", "run_hierarchy_rl.py"):
-        path = Path(__file__).with_name(file)
+    for path in (Path(__file__), ROOT / "src/placer/learning/spatial.py"):
         sources[str(path.relative_to(ROOT))] = sha(path)
     manifest = dict(
-        parent_sha256=digest,
+        parent_sha256=PARENT_SHA256,
         train=train,
         validation=VALIDATION,
         source_sha256=sources,
         label_sha256={n: sha(labels / f"{n}.pt") for n in train + VALIDATION},
-        initialization_seed=const.HIER_RL_SEED,
+        initialization_seed=0,
         architecture=architecture(),
         epochs=const.HIER_GNN_EPOCHS,
         learning_rate=const.HIER_GNN_LEARNING_RATE,
@@ -145,10 +148,7 @@ def train_trial(out):
         binary_pos_weight=weight.item(),
         eligible=len(targets),
         positives=positives,
-        orders={
-            str(s): np.random.default_rng(s).permutation(train).tolist()
-            for s in const.HIER_RL_TRIAL_SEEDS
-        },
+        orders={str(s): np.random.default_rng(s).permutation(train).tolist() for s in TRIAL_SEEDS},
         device=torch.cuda.get_device_name(),
         torch_version=str(torch.__version__),
         deterministic=torch.are_deterministic_algorithms_enabled(),

@@ -8,18 +8,18 @@ import pytest
 import torch
 
 from test_hierarchy_gnn import fixture
-from hierarchy_spatial import (
+from hierarchy_spatial import explain
+from placer.learning.spatial import (
     SpatialTransformer,
-    explain,
     neighborhoods,
     score,
     shared_nets,
     spatial_attention,
 )
 from train_hierarchy_spatial import architecture, fit, load_trial
-from placer.learning.refinement import _load_model
+from placer.learning.refinement import load_ranker
 from run_hierarchy_spatial import compare
-from run_hierarchy_training_trials import subset_candidates
+from run_hierarchy_spatial import subset_candidates
 from placer.learning.hierarchy_transformer import HierarchyTransformer
 from utils import constants as const
 
@@ -124,6 +124,18 @@ def test_compare_keeps_eligible_quota_and_explains_complete_swap():
     for row in ranked:
         assert len(row["selected"]) == min(const.HIER_TRANSFORMER_EXACT_K, sample["eligible"].sum())
         assert sample["eligible"][row["selected"]].all()
+
+
+def test_production_ranker_releases_layout_and_preserves_order():
+    from placer.learning.spatial import rank_candidates
+
+    batch = fixture()[-1]
+    graph = graph_for(batch)
+    model, _, _ = load_ranker()
+    scores = rank_candidates(model, batch, [20, 20], graph)
+    assert not model._layouts
+    assert scores.shape == (len(batch.candidate_group),) and np.isfinite(scores).all()
+    np.testing.assert_array_equal(scores, rank_candidates(model, batch, [20, 20], graph))
 
 
 def test_invalid_geometry_rejected():
@@ -274,8 +286,6 @@ def test_offline_checkpoint_roundtrip_and_exclusions(device, tmp_path):
     assert not loaded.training
     for key, tensor in model.state_dict().items():
         torch.testing.assert_close(tensor.cpu(), loaded.state_dict()[key], rtol=0, atol=0)
-    with pytest.raises(ValueError):
-        _load_model(path)
     with pytest.raises(ValueError):
         load_trial(path, ["a"], "control")
     torch.save(dict(saved, train=["ibm01"]), path)

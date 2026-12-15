@@ -10,9 +10,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "test/diagnostic"), str(ROOT / "test/verification")]
 from placer.learning.hierarchy_transformer import HierarchyTransformer
-from placer.learning.hierarchy_data import Candidate
-from hierarchy_rl import select_menu
-from run_hierarchy_training_trials import gate_results, original_menu, subset_candidates
+from run_hierarchy_spatial import gate_results, subset_candidates
 from test_hierarchy_gnn import fixture
 
 
@@ -31,14 +29,6 @@ def test_candidate_subsets_preserve_every_macro_and_prediction():
         torch.testing.assert_close(model(subset), model(batch)[selected])
     with pytest.raises(ValueError, match="distinct"):
         subset_candidates(batch, [0, 0])
-    sample = dict(
-        batch=dict(candidate_attr=batch.candidate_attr),
-        gains=torch.zeros(len(batch.candidate_group)),
-    )
-    first = original_menu(sample, np.random.default_rng(1))
-    second = original_menu(sample, np.random.default_rng(1))
-    np.testing.assert_array_equal(first, second)
-    assert len(first) == len(set(first))
 
 
 def test_keep_requires_repeated_proxy_growth_over_both_controls():
@@ -49,35 +39,3 @@ def test_keep_requires_repeated_proxy_growth_over_both_controls():
         gate_results(1.1, [1.2], [1.0, 1.0], 1e-6)
     with pytest.raises(ValueError, match="finite"):
         gate_results(float("nan"), [1.2], [1.0], 1e-6)
-
-
-def test_recovery_menu_keeps_existing_proposals_and_the_deployment_rule(monkeypatch):
-    from utils import constants as const
-
-    monkeypatch.setattr(const, "HIER_RL_ACTIONS", 4)
-    candidates = [
-        Candidate(np.array([i]), np.array([[float(i + 1), 1.0]]), "relocate", float(i))
-        for i in range(12)
-    ]
-    sample = dict(
-        batch=dict(candidate_attr=torch.tensor([[0.0, 0.0, c.heuristic] for c in candidates])),
-        gains=torch.zeros(12),
-    )
-    normal = select_menu(candidates, np.random.default_rng(0))
-    np.testing.assert_array_equal(normal, original_menu(sample, np.random.default_rng(0)))
-    missing = next(i for i in reversed(range(12)) if i not in normal)
-    recovery = select_menu(candidates, np.random.default_rng(0), candidates[missing])
-    assert missing in recovery and len(set(recovery)) == 4
-    rounded = Candidate(
-        candidates[missing].indices,
-        np.nextafter(candidates[missing].targets.astype(np.float32), np.float32(0.0)).astype(float),
-        "relocate",
-        0.0,
-    )
-    assert missing in select_menu(candidates, np.random.default_rng(0), rounded)
-    with pytest.raises(ValueError, match="no recovery"):
-        select_menu(
-            candidates,
-            np.random.default_rng(0),
-            Candidate(np.array([100]), np.ones((1, 2)), "relocate", 0.0),
-        )

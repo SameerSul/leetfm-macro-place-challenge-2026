@@ -1,74 +1,13 @@
-"""Same-source controls for the September 9 speed changes; no production switches."""
+"""Run the current placer and audit or compare saved placements."""
 
 import argparse
-import ast
-import importlib.util
 import json
 from pathlib import Path
 import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-HERE = ROOT / "ml_data/speed_equivalence/20260909"
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
-
-
-def reference_module(relative):
-    path = HERE / "before" / relative
-    spec = importlib.util.spec_from_file_location("speed_reference", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def reference_group():
-    from placer.scoring import incremental
-
-    path = HERE / "before/src/placer/scoring/incremental.py"
-    tree = ast.parse(path.read_text())
-    cls = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == "IncrementalScorer"
-    )
-    node = next(
-        node
-        for node in cls.body
-        if isinstance(node, ast.FunctionDef) and node.name == "_score_multi_move"
-    )
-    namespace = dict(vars(incremental))
-    exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec"), namespace)
-    return namespace[node.name]
-
-
-def install_reference():
-    from placer.local_search import hierarchy_quality, cluster_void_relocation
-    from placer.scoring.incremental import IncrementalScorer
-
-    old_metrics = reference_module(
-        "src/placer/local_search/hierarchy_quality.py"
-    ).hierarchy_island_metrics
-    old_void = reference_module(
-        "src/placer/local_search/cluster_void_relocation.py"
-    )._void_cluster_relocation
-
-    def metrics(*args, diagnostics=True, **kwargs):
-        return old_metrics(*args, **kwargs)
-
-    replacements = {
-        hierarchy_quality.hierarchy_island_metrics: metrics,
-        cluster_void_relocation._void_cluster_relocation: old_void,
-    }
-    for name, module in list(sys.modules.items()):
-        if name.startswith("placer.") and module is not None:
-            for key, value in list(vars(module).items()):
-                if callable(value):
-                    replacement = (
-                        replacements.get(value) if isinstance(value, type(metrics)) else None
-                    )
-                    if replacement is not None:
-                        setattr(module, key, replacement)
-    IncrementalScorer._score_multi_move = reference_group()
 
 
 def compare_outputs(control, candidate):
@@ -199,7 +138,6 @@ def audit_saved(directory, names=()):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--reference", action="store_true")
     parser.add_argument("--no-deadlines", action="store_true")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--audit-only", action="store_true")
@@ -226,8 +164,6 @@ def main():
     from macro_place.objective import compute_proxy_cost
     from macro_place.utils import validate_placement
 
-    if args.reference:
-        install_reference()
     names = []
     for name in args.names:
         names.extend(

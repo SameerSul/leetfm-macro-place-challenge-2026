@@ -1222,7 +1222,8 @@ def run_post_coldspot_finalize(
     )
     if consume_final_audit_exact is not None:
         consume_final_audit_exact(exact=tile_stats["full_exact_scored"])
-    from placer.learning.refinement import final_transformer_relief
+    from placer.learning.refinement import final_transformer_relief, load_ranker
+    from placer.learning.margins import refine_margins
 
     def transformer_allowed(hard, soft):
         if "edge_stretch" in final_contract_violations and edge_stretch_exceeded(
@@ -1232,9 +1233,10 @@ def run_post_coldspot_finalize(
         return hierarchy_quality_metric_fn(hard, clusters) <= audit_limit and _vector_contract(hard, soft)
 
     transformer_t0 = time.monotonic()
+    model, digest, training_names = load_ranker()
     legal, s_pos, transformer_before, full_proxy, transformer_stats = final_transformer_relief(
         legal, s_pos, benchmark, plc, hierarchy,
-        transformer_allowed,
+        transformer_allowed, model=model,
         hard_region=region, soft_region=soft_region, fallback_seed=selected_seed,
     )
     restored_seed = transformer_stats["restored_seed"]
@@ -1251,8 +1253,8 @@ def run_post_coldspot_finalize(
         candidates=transformer_stats["candidates"], scored=transformer_stats["scored"],
         hierarchy_rejects=transformer_stats["hierarchy_rejects"],
         full_exact_scored=transformer_stats["full_exact_scored"],
-        checkpoint_sha256=transformer_stats["checkpoint_sha256"],
-        checkpoint_train=transformer_stats["checkpoint_train"],
+        checkpoint_sha256=digest,
+        checkpoint_train=training_names,
         retained_indices=transformer_stats["retained_indices"],
         retained_before=transformer_stats["retained_before"],
         retained_after=transformer_stats["retained_after"],
@@ -1261,7 +1263,19 @@ def run_post_coldspot_finalize(
     _log(f"  [hier] transformer: {transformer_stats['accepts']} accepts, "
          f"scored={transformer_stats['scored']}, "
          f"proxy {transformer_before:.7f}->{full_proxy:.7f}")
-    # Even a no-gain transformer pass returns the clamped API coordinates.
+    sweep_start = time.monotonic()
+    legal, s_pos, sweep_before, full_proxy, sweeps, exact_count = refine_margins(
+        model, legal, s_pos, benchmark, plc, hierarchy, transformer_allowed,
+        hard_region=region, soft_region=soft_region,
+    )
+    _record_plateau(
+        "spatial_margin_sweeps", sweep_before, full_proxy,
+        int(full_proxy < sweep_before - 1e-6), time.monotonic() - sweep_start,
+        candidates=sum(row["ranked"] for row in sweeps),
+        incremental_trials=sum(row["tested"] for row in sweeps),
+        scored=exact_count, sweeps=sweeps, checkpoint_sha256=digest,
+    )
+    _log(f"  [hier] {len(sweeps)} spatial sweeps: proxy {sweep_before:.7f}->{full_proxy:.7f}")
     final_quality = hierarchy_quality_metric_fn(legal, clusters)
     final_vector = _placement_hierarchy_vector(legal, s_pos)
     final_subcluster_vector = _placement_subcluster_hierarchy_vector(legal, s_pos)
@@ -1271,10 +1285,8 @@ def run_post_coldspot_finalize(
     vector_audit_passed, final_violation_values = _contract_violation_values(legal, s_pos)
     final_contract_violation_count = len(final_violation_values)
     audit_passed = _is_hard_valid(legal) and final_quality <= audit_limit and vector_audit_passed
-    _log(f"  [hier] final cluster tiles: {tile_stats['accepts']} accepts, "
-         f"scored={tile_stats['scored']}, proxy={full_proxy:.7f}")
-    if not _is_hard_valid(legal):
-        raise RuntimeError("final hard placement is illegal; no valid audit checkpoint was restored")
+    if not audit_passed:
+        raise RuntimeError(f"final legality or hierarchy audit failed: {final_violation_values}")
     state = PlacementState(
         legal.copy(),
         s_pos.copy(),

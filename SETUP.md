@@ -1,119 +1,71 @@
-# Setup & API Reference
+# Setup and API reference
 
 ## Installation
 
+Use Linux x86-64 with Git, `uv` and `micromamba` on `PATH`. Run commands
+from the VivaPlace repository root. The frozen spatial checkpoint ships at
+[`src/placer/learning/spatial_0.pt`](src/placer/learning/spatial_0.pt). The
+loader verifies its SHA-256 and architecture before inference. No separate
+training archive is required.
+
 ```bash
-# Clone the repository
-git clone https://github.com/partcleda/macro-place-challenge-2026.git
-cd macro-place-challenge-2026
-
-# Initialize TILOS MacroPlacement submodule (required for evaluation)
 git submodule update --init external/MacroPlacement
-
-# Create virtual environment and install the package (editable)
 uv sync
-
-# Build the required pinned DREAMPlace runtime. This creates the ignored
-# dreamplace_src/ and dreamplace_build/ trees without changing tracked code.
 scripts/dreamplace/bootstrap.sh all
 ```
 
-The Linux x86-64 bootstrap requires Git, `uv`, and `micromamba` on PATH.
-It pins DREAMPlace commit `37214b40fe3837cc7d392c7d6092ccd6ff04a02c`,
-Python 3.10.20, PyTorch 2.4.1+cu121, CUDA 12.1, GCC 11.4, and Boost 1.85.
-`scripts/dreamplace/environment-linux-64.lock` records all 113 toolchain packages
-with archive checksums; `environment.yml` describes the top-level dependencies.
-`requirements.txt` in the same directory pins all 46 remaining Python packages.
-Rerunning bootstrap completes an interrupted Python dependency installation.
-The HeteroSTA 1.1-20251211 archive is pinned by upstream and checked against
-the configured archive's SHA-256 before compilation. CUDA headers are located
-explicitly under the toolchain's `targets/x86_64-linux/include`; no local
-header symlinks are required.
-Bootstrap also supplies that directory through `CMAKE_INCLUDE_PATH`: legacy
-FindCUDA clears its cached include override on the first configuration when
-the toolkit root changes, then needs this search path to rediscover the headers.
-Link-time dependency lookup uses the pinned PyTorch/CUDA libraries, preventing
-a host CUDA installation from supplying incompatible transitive libraries.
-The build selects the locked Make executable and disables unused optional
-GUROBI, CPLEX, and LPSOLVE discovery, matching the configured runtime's absence
-of those solver integrations.
+The [bootstrap](scripts/dreamplace/bootstrap.sh) builds and checks DREAMPlace
+at commit `37214b40fe3837cc7d392c7d6092ccd6ff04a02c`. Its isolated toolchain
+uses Python 3.10.20, PyTorch 2.4.1+cu121, CUDA 12.1, GCC 11.4 and Boost 1.85.
+The [toolchain lock](scripts/dreamplace/environment-linux-64.lock) and
+[Python requirements](scripts/dreamplace/requirements.txt) pin the dependencies.
+The default solver runs on CPU. Its build still requires the CUDA toolchain.
 
-Three tracked patches reproduce the configured runtime: `cuda12-cub.patch`,
-`runtime-fixes.patch`, and `apply_visualizer_patch.py`. They cover CUDA-12 CUB
-compatibility, zero-filler area handling, conditional optional-router creation,
-RUDY logging, and JSON-configured progress frames. The runtime fixes previously
-existed only in the ignored install tree. A fresh build also requires explicit
-greedy-legalizer template instantiation, now included in the tracked patch.
-Patches apply per file,
-so updating a tree that already contains earlier fixes remains idempotent.
-These changes do not enable congestion-driven
-area adjustment or change VivaPlace placement settings.
+### Build options and troubleshooting
 
-Set `DREAMPLACE_CUDA_ARCH` when building for a GPU other than compute
-capability 8.9; this upstream build expects dotted capabilities such as `8.9`.
-`DREAMPLACE_BUILD_JOBS` defaults to 3. Build and launcher environment settings
-remain supported; placement and diagnostic controls use source constants.
-To apply missing source patches and diagnose an existing install without rebuilding:
+- Set `DREAMPLACE_CUDA_ARCH` before building for a compute capability other
+  than `8.9`. Use dotted notation. `DREAMPLACE_BUILD_JOBS` defaults to 3.
+- Run `scripts/dreamplace/bootstrap.sh preflight` to verify patches, versions,
+  source and install parity, progress reporting and native imports. Run
+  `scripts/dreamplace/bootstrap.sh source` to apply missing source patches.
+  Rerun `all` to resume an interrupted install or rebuild.
+- The default bridge uses `dreamplace_src/` and `dreamplace_build/`.
+  For an isolated build, set `DREAMPLACE_SOURCE_DIR` and
+  `DREAMPLACE_BUILD_ROOT` to absolute paths for every bootstrap action.
+  Use a fresh build root after moving a checkout because CMake stores absolute paths.
+- The tracked CUDA compatibility, runtime and visualizer patches live in
+  [scripts/dreamplace](scripts/dreamplace/). Keep fixes there so they survive
+  a rebuild. Optional HeteroSTA timing uses separate CUDA 11 dependencies.
+
+## Running Benchmarks
 
 ```bash
-scripts/dreamplace/bootstrap.sh source
-scripts/dreamplace/bootstrap.sh preflight
+uv run evaluate src/main.py -b ibm10       # one design
+uv run evaluate src/main.py -b ibm10 --vis # save a visualization
+uv run evaluate src/main.py --all          # 17 IBM ICCAD04 designs
+uv run evaluate src/main.py --ng45         # four NanGate45 designs
 ```
 
-Bootstrap `preflight` verifies the source patches, progress protocol, portable
-imports, source/install agreement for patched runtime modules, exact Python
-package versions, toolchain archive metadata, CUDA build support, and
-production native-extension imports.
-Production performs a smaller native-extension/BB-Nesterov import probe before
-placement. An ABI-incompatible or incomplete build produces an actionable error
-instead of silently falling back to another placer.
-Optional HeteroSTA timing remains outside VivaPlace's placement configuration
-and requires its separate upstream CUDA-11 runtime dependencies.
-
-To reproduce into separate directories, pass absolute build paths to every
-bootstrap action. Patchers and preflight use those same paths:
-
-```bash
-DREAMPLACE_SOURCE_DIR=/absolute/path/to/dreamplace-source \
-DREAMPLACE_BUILD_ROOT=/absolute/path/to/dreamplace-build \
-  scripts/dreamplace/bootstrap.sh all
-```
-
-The production bridge uses the default repository install. Alternate directories
-are for isolated build verification. CMake build directories contain absolute
-paths: after moving a checkout, use a fresh build root instead of reusing an old
-`cmake-build` directory. Preserve the lock files when reproducing the validated
-runtime; dependency upgrades require a new build and validation.
+Every command runs the same spatial ranker and eight refinement sweeps.
+Ranking uses CUDA when available and the CPU otherwise. See the
+[benchmark results](docs/PROGRESS.md) for hardware and timing conditions.
+The evaluator reads IBM inputs from `external/MacroPlacement/Testcases/ICCAD04/`
+and NG45 inputs from `external/MacroPlacement/Flows/NanGate45/` (ariane133,
+ariane136, mempool_tile and nvdla). Local NG45 scores measure proxy cost.
+The challenge's OpenROAD flow separately measures timing slack and area.
 
 ## Project Structure
 
-```text
-├── macro_place/            # Installable Python package
-│   ├── __init__.py
-│   ├── benchmark.py        # Benchmark dataclass (PyTorch tensors)
-│   ├── loader.py           # Load benchmarks from ICCAD04 format
-│   ├── objective.py        # Proxy cost computation
-│   ├── utils.py            # Validation and visualization
-│   └── def_writer.py       # DEF file export
-├── src/                    # Active hierarchy placer and EDA I/O
-│   ├── main.py             # Evaluator-facing entrypoint
-│   ├── placer/             # Hierarchy pipeline, scoring, routing, legalization
-│   ├── dreamplace_bridge/  # ICCAD04 pb/plc <-> Bookshelf bridge
-│   └── eda_io/             # LEF/DEF/Verilog/SDC/Liberty import/export
-├── docs/                   # Current architecture plus the experiment ledger
-├── test/                   # Smoke tests, diagnostics, verification scripts
-├── scripts/                # Comparison and conversion helpers
-│   └── dreamplace/         # Pinned DREAMPlace bootstrap, patch, and preflight
-├── ml_data/                # Historical traces/models/logs and generated data
-├── system/                 # Optional historical checkpoints if present
-│   └── v1/                 # Frozen checkpoint placer; read-only if present
-├── external/
-│   └── MacroPlacement/     # TILOS evaluator and ICCAD04 testcases
-├── benchmarks/
-│   └── processed/          # Pre-processed .pt benchmark files
-├── pyproject.toml          # Package & dependency config (used by uv)
-└── SETUP.md                # This file
-```
+| Path | Purpose |
+|---|---|
+| [src/main.py](src/main.py) | Evaluator entrypoint |
+| [src/placer](src/placer/) | Placement, legalization, learning and scoring |
+| [src/dreamplace_bridge](src/dreamplace_bridge/) | Grouped DREAMPlace conversion and launch |
+| [src/eda_io](src/eda_io/README.md) | LEF, DEF, Verilog, SDC and Liberty workflows |
+| [src/visualizer](src/visualizer/README.md) | Dashboard, trace replay and video export |
+| [macro_place](macro_place/) | Challenge loader, validator and evaluator |
+| [test](test/README.md) | Verification, diagnostics and synthetic benchmarks |
+| `ml_data/` | Local checkpoints, traces and run artifacts |
 
 ## API Reference
 
@@ -122,17 +74,13 @@ runtime; dependency upgrades require a new build and validation.
 ```python
 from macro_place.loader import load_benchmark_from_dir
 
-benchmark, plc = load_benchmark_from_dir('external/MacroPlacement/Testcases/ICCAD04/ibm01')
+benchmark, plc = load_benchmark_from_dir("external/MacroPlacement/Testcases/ICCAD04/ibm01")
 ```
 
-Returns:
-
-- `benchmark`: A `Benchmark` dataclass with PyTorch tensors
-- `plc`: A `PlacementCost` object (needed for cost computation)
+The loader returns a tensor-backed `Benchmark` and a `PlacementCost` object
+(`plc`) for net connectivity and exact scoring.
 
 ### Benchmark Object
-
-The `Benchmark` dataclass contains:
 
 | Field | Type | Description |
 | ------- | ------ | ------------- |
@@ -151,12 +99,38 @@ The `Benchmark` dataclass contains:
 | `hard_macro_indices` | `List[int]` | Map tensor index → PlacementCost module index (hard) |
 | `soft_macro_indices` | `List[int]` | Map tensor index → PlacementCost module index (soft) |
 
-Helper methods:
-
 - `benchmark.get_movable_mask()` — returns `~macro_fixed`
 - `benchmark.get_hard_macro_mask()` — True for hard macros (first `num_hard_macros` entries)
 - `benchmark.get_soft_macro_mask()` — True for soft macros
 - `benchmark.save(path)` / `Benchmark.load(path)` — serialize to/from `.pt` files
+
+## Writing a Placer
+
+Define the placer class in the module passed to `evaluate`. The evaluator
+instantiates it without arguments and calls `place(benchmark)`. Return a
+finite `torch.float32` tensor of shape `[num_macros, 2]` with center coordinates
+in microns, hard macros first and soft clusters second. Preserve fixed
+coordinates, keep all boxes inside the canvas and prevent hard macro overlaps.
+Soft clusters may overlap.
+
+The [VivaPlace adapter](src/main.py) accepts keyword-only `seed`, `event_sink`
+and `dreamplace_sample_every`. Its [pipeline](docs/ARCHITECTURE.md) also
+checks hierarchy limits and uses per-pass time limits and exact-score quotas.
+
+```python
+from src.main import MacroPlacer
+
+placement = MacroPlacer().place(benchmark)
+```
+
+### Validating a Placement
+
+```python
+from macro_place.utils import validate_placement
+
+valid, violations = validate_placement(placement, benchmark)
+assert valid, violations
+```
 
 ### Computing Proxy Cost
 
@@ -166,153 +140,27 @@ from macro_place.objective import compute_proxy_cost
 costs = compute_proxy_cost(placement, benchmark, plc)
 ```
 
-**Input**: `placement` — a `[num_macros, 2]` tensor of (x, y) center positions.
-
-**Output**: A dictionary with:
-
 | Key | Description |
 | ----- | ------------- |
-| `proxy_cost` | Weighted sum: 1.0 × WL + 0.5 × density + 0.5 × congestion |
+| `proxy_cost` | Wirelength + 0.5 × density + 0.5 × congestion |
 | `wirelength_cost` | Normalized HPWL across all nets |
 | `density_cost` | Top 10% grid cell density |
 | `congestion_cost` | Top 5% routing congestion with smoothing |
-| `overlap_count` | Number of overlapping macro pairs |
+| `overlap_count` | Number of overlapping hard macro pairs |
 | `total_overlap_area` | Total overlap area in μm² |
 | `overlap_ratio` | Fraction of macros involved in overlaps |
-
-### Validating a Placement
-
-```python
-from macro_place.utils import validate_placement
-
-is_valid, violations = validate_placement(placement, benchmark)
-```
-
-Checks:
-
-- Correct tensor shape
-- No NaN/Inf values
-- All macros within canvas bounds
-- Fixed macros at original positions
-- Zero macro-to-macro overlaps
 
 ### Visualizing a Placement
 
 ```python
 from macro_place.utils import visualize_placement
 
-visualize_placement(placement, benchmark, save_path='output.png')
+visualize_placement(placement, benchmark, save_path="output.png")
 ```
-
-## Writing a Placer
-
-Your placer takes a `Benchmark` and returns a `[num_macros, 2]` tensor of positions. The tensor contains both hard macros (indices `[0, num_hard_macros)`) and soft macros (indices `[num_hard_macros, num_macros)`).
-
-**Both hard and soft macros are movable.** Hard macros are the primary optimization targets (SRAMs, IPs, etc.). Soft macros are standard cell clusters; the current hierarchy flow assigns them owned or bridge roles and moves them with their related hard clusters.
-
-```python
-import torch
-from macro_place.benchmark import Benchmark
-
-class MyPlacer:
-    def place(self, benchmark: Benchmark) -> torch.Tensor:
-        placement = benchmark.macro_positions.clone()
-
-        # Hard macros: indices [0, num_hard_macros)
-        # Soft macros: indices [num_hard_macros, num_macros)
-        # Both are movable — optimize both for best results
-
-        hard_movable = benchmark.get_movable_mask() & benchmark.get_hard_macro_mask()
-        movable_indices = torch.where(hard_movable)[0]
-
-        # Your algorithm here
-        # - Move hard macros to optimize placement
-        # - Optionally reposition soft macros to follow hard macro changes
-        #   while preserving their hierarchy roles
-
-        return placement
-```
-
-Key constraints:
-
-- Positions are **center coordinates** (not corners)
-- Fixed macros must stay at their original positions
-- All macros must be fully within canvas bounds
-- **Zero hard macro overlaps** required (soft macros may overlap — they are standard cell cluster abstractions)
-- Moving hard macros without repositioning soft macros will degrade wirelength and density
-
-See `src/main.py` for the current submission entrypoint. Historical examples
-under `system/` may be absent after the root-layout migration; if `system/v1/`
-exists, treat it as a frozen checkpoint rather than active code.
 
 ## Net Connectivity
 
-Net connectivity is stored inside the `PlacementCost` object (`plc`), not in the `Benchmark` tensors. The proxy cost computation uses it automatically.
-
-If you need direct access to net data for your algorithm (e.g., for a GNN), you can access it through the PlacementCost API:
-
-```python
-# Number of nets
-print(plc.net_cnt)
-
-# Access individual modules and their connections
-for i, module in enumerate(plc.modules_w_pins):
-    print(module.get_name(), module.get_pos())
-```
-
-See the [TILOS MacroPlacement source](https://github.com/TILOS-AI-Institute/MacroPlacement/blob/main/CodeElements/Plc_client/plc_client_os.py) for the full PlacementCost API.
-
-## Running Benchmarks
-
-### IBM Benchmarks (Tier 1 — Proxy Cost)
-
-The 17 IBM ICCAD04 benchmarks are in `external/MacroPlacement/Testcases/ICCAD04/`.
-Run a single benchmark or the full suite using the active hierarchy placer:
-
-```bash
-# Single benchmark
-uv run evaluate src/main.py -b ibm10
-
-# All 17 benchmarks with comparison table
-uv run evaluate src/main.py --all
-```
-
-To evaluate your own placer on all benchmarks, follow the same pattern — loop over the benchmark directories:
-
-```python
-from macro_place.loader import load_benchmark_from_dir
-from macro_place.objective import compute_proxy_cost
-
-BENCHMARKS = [
-    "ibm01", "ibm02", "ibm03", "ibm04", "ibm06", "ibm07", "ibm08", "ibm09",
-    "ibm10", "ibm11", "ibm12", "ibm13", "ibm14", "ibm15", "ibm16", "ibm17", "ibm18",
-]
-
-for name in BENCHMARKS:
-    benchmark, plc = load_benchmark_from_dir(f'external/MacroPlacement/Testcases/ICCAD04/{name}')
-    placement = my_placer.place(benchmark)
-    costs = compute_proxy_cost(placement, benchmark, plc)
-    print(f"{name}: proxy={costs['proxy_cost']:.4f}  overlaps={costs['overlap_count']}")
-```
-
-### NG45 Designs (Tier 2 — OpenROAD Flow)
-
-The top 7 submissions by proxy score will be evaluated through the full OpenROAD PnR flow on NanGate45 designs. These designs are located in the TILOS repository:
-
-```text
-external/MacroPlacement/Flows/NanGate45/
-├── ariane133/    # RISC-V core, 133 macros
-├── ariane136/    # RISC-V core, 136 macros
-├── mempool_tile/ # Memory pool, 20 macros
-└── nvdla/        # NVIDIA DLA, 128 macros
-```
-
-Pre-processed `.pt` versions are available in `benchmarks/processed/public/` for quick loading:
-
-```python
-from macro_place.benchmark import Benchmark
-
-benchmark = Benchmark.load('benchmarks/processed/public/ariane133_ng45_random.pt')
-```
-
-The OpenROAD flow evaluation measures WNS (worst negative slack), TNS (total negative slack), and Area. Participants do not need to run OpenROAD themselves — the judges will run it on top submissions.
+The challenge loader leaves `benchmark.net_nodes` empty. Use `plc.net_cnt`
+and `plc.modules_w_pins` to inspect the loaded design. See the
+[TILOS PlacementCost API](https://github.com/TILOS-AI-Institute/MacroPlacement/blob/main/CodeElements/Plc_client/plc_client_os.py)
+for pin and module access.
