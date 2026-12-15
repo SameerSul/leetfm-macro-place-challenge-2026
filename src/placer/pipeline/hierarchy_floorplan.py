@@ -31,7 +31,7 @@ def run_hierarchy_floorplan(
         _cluster_decompression_relief,
         hierarchy_quality_metric,
     )
-    from placer.local_search.cluster_consolidation import _small_cluster_consolidation
+    from placer.local_search.cluster_seed_assembly import _small_cluster_seed_assembly
     from placer.local_search.adjacent_cluster_transfer import run_adjacent_cluster_transfer
     from placer.local_search.compound_relocation import _compound_soft_relocation
     from placer.local_search.fields import (
@@ -54,9 +54,6 @@ def run_hierarchy_floorplan(
         hierarchy_vector_limits,
     )
     from placer.local_search.region_expand import expand_regions_by_congestion
-    from placer.local_search.subcluster_relocation import (
-        _subcluster_relocation,
-    )
     from placer.local_search.relocation import (
         _micro_shift_polish,
         _relocation_moves,
@@ -144,20 +141,16 @@ def run_hierarchy_floorplan(
         used = int(_pass_budget_usage.get(name, {}).get(key, 0))
         return max(0, int(limit) - used - max(0, int(pending)))
 
+    def _has_quota(phase: str) -> bool:
+        return all(_pass_budget_remaining(phase, key) != 0 for key in ("exact", "candidates"))
+
     def _has_spare(
         deadline: "float | None",
         reserve_s: float,
         phase: str | None = None,
     ) -> bool:
-        if phase:
-            limits = _pass_budgets.get(str(phase), {})
-            usage = _pass_budget_usage.get(str(phase))
-            exact_limit = limits.get("exact")
-            candidate_limit = limits.get("candidates")
-            if usage and exact_limit is not None and usage["exact"] >= exact_limit:
-                return False
-            if usage and candidate_limit is not None and usage["candidates"] >= candidate_limit:
-                return False
+        if phase and not _has_quota(phase):
+            return False
         if deadline is None:
             return True
         return not (time.monotonic() + float(reserve_s) >= deadline)
@@ -740,14 +733,8 @@ def run_hierarchy_floorplan(
             cw,
             ch,
         )
-        seed_subcluster_hierarchy_vector_limits = hierarchy_vector_limits(
-            seed_subcluster_hierarchy_vector,
-            const.HIER_VECTOR_CONTRACT_ABS_SLACK,
-            float(const.HIER_VECTOR_CONTRACT_REL_SLACK),
-        )
     else:
         seed_subcluster_hierarchy_vector = {}
-        seed_subcluster_hierarchy_vector_limits = {}
     if hierarchy.parent_clusters:
         seed_parent_hierarchy_vector = hierarchy_quality_vector(
             legal,
@@ -759,14 +746,8 @@ def run_hierarchy_floorplan(
             cw,
             ch,
         )
-        seed_parent_hierarchy_vector_limits = hierarchy_vector_limits(
-            seed_parent_hierarchy_vector,
-            const.HIER_VECTOR_CONTRACT_ABS_SLACK,
-            float(const.HIER_VECTOR_CONTRACT_REL_SLACK),
-        )
     else:
         seed_parent_hierarchy_vector = {}
-        seed_parent_hierarchy_vector_limits = {}
     inferred_parent_evidence = [
         evidence
         for evidence in hierarchy.subcluster_evidence.values()
@@ -778,11 +759,6 @@ def run_hierarchy_floorplan(
     inferred_parent_compactness = [
         float(evidence.get("compactness_gain", 0.0)) for evidence in inferred_parent_evidence
     ]
-    child_search_confident = bool(
-        not inferred_parent_confidence
-        or float(np.mean(inferred_parent_confidence))
-        >= float(const.HIER_INFERRED_CHILD_SEARCH_MIN_CONFIDENCE)
-    )
     log_plateau_event(
         "hier_subhierarchy_model",
         benchmark=pass_context.benchmark_name,
@@ -1104,27 +1080,6 @@ def run_hierarchy_floorplan(
         heat_hot_percentile=hier_region_heat_pct,
         heat_escape_min=hier_region_heat_escape,
     )
-    parent_region = hierarchy.parent_hard_regions(
-        legal,
-        sizes[:n],
-        hw,
-        hh,
-        cw,
-        ch,
-        n,
-    )
-    parent_soft_region = hierarchy.parent_soft_regions(
-        legal,
-        s_pos,
-        sizes[:n],
-        hw,
-        hh,
-        soft_hw,
-        soft_hh,
-        cw,
-        ch,
-        n,
-    )
     expand_field = base_heat_field
     region, soft_region, n_expanded = expand_regions_by_congestion(
         region,
@@ -1216,37 +1171,7 @@ def run_hierarchy_floorplan(
             ch,
         )
 
-    def _parent_hierarchy_vector(hard_xy, soft_xy):
-        if not hierarchy.parent_clusters:
-            return {}
-        return hierarchy_quality_vector(
-            hard_xy,
-            soft_xy,
-            hierarchy.parent_clusters,
-            hierarchy.parent_cluster_softs,
-            hierarchy.parent_bridge_softs,
-            hierarchy.parent_edges,
-            cw,
-            ch,
-        )
-
-    def _subcluster_hierarchy_vector(hard_xy, soft_xy):
-        if not hierarchy.subclusters:
-            return {}
-        return hierarchy_quality_vector(
-            hard_xy,
-            soft_xy,
-            hierarchy.subclusters,
-            hierarchy.subcluster_softs,
-            hierarchy.subcluster_bridge_softs,
-            hierarchy.subcluster_edges,
-            cw,
-            ch,
-        )
-
-    subhierarchy_contract_active = False
-
-    def _leaf_vector_contract(hard_xy, soft_xy, island_cluster_ids=None):
+    def _vector_contract(hard_xy, soft_xy, island_cluster_ids=None):
         vector = _hierarchy_vector(hard_xy, soft_xy)
         passed, violations = hierarchy_vector_contract(vector, seed_hierarchy_vector_limits)
         island_metrics = hierarchy_island_metrics(
@@ -1274,43 +1199,6 @@ def run_hierarchy_floorplan(
         passed = bool(passed and island_passed)
         violations.update(island_violations)
         return bool(passed), vector, violations
-
-    def _multilevel_vector_contract(hard_xy, soft_xy, island_cluster_ids=None):
-        passed, vector, violations = _leaf_vector_contract(
-            hard_xy, soft_xy, island_cluster_ids=island_cluster_ids
-        )
-        combined_vector = dict(vector)
-        combined_violations = dict(violations)
-        if hierarchy.subclusters:
-            subcluster_vector = _subcluster_hierarchy_vector(hard_xy, soft_xy)
-            subcluster_passed, subcluster_violations = hierarchy_vector_contract(
-                subcluster_vector,
-                seed_subcluster_hierarchy_vector_limits,
-            )
-            passed = bool(passed and subcluster_passed)
-            combined_vector.update(
-                {f"subcluster_{key}": value for key, value in subcluster_vector.items()}
-            )
-            combined_violations.update(
-                {f"subcluster_{key}": value for key, value in subcluster_violations.items()}
-            )
-        if hierarchy.parent_clusters:
-            parent_vector = _parent_hierarchy_vector(hard_xy, soft_xy)
-            parent_passed, parent_violations = hierarchy_vector_contract(
-                parent_vector,
-                seed_parent_hierarchy_vector_limits,
-            )
-            passed = bool(passed and parent_passed)
-            combined_vector.update({f"parent_{key}": value for key, value in parent_vector.items()})
-            combined_violations.update(
-                {f"parent_{key}": value for key, value in parent_violations.items()}
-            )
-        return bool(passed), combined_vector, combined_violations
-
-    def _vector_contract(hard_xy, soft_xy, island_cluster_ids=None):
-        if not subhierarchy_contract_active:
-            return _leaf_vector_contract(hard_xy, soft_xy, island_cluster_ids=island_cluster_ids)
-        return _multilevel_vector_contract(hard_xy, soft_xy, island_cluster_ids=island_cluster_ids)
 
     soft_owner_cluster: dict[int, int] = {}
     for owner_cid, full_indices in csofts.items():
@@ -1527,7 +1415,7 @@ def run_hierarchy_floorplan(
     def _leaf_structural_score(trial_hard, trial_soft):
         return float(_hierarchy_vector(trial_hard, trial_soft)["composite"])
 
-    h_pos, s_pos, seed_assembly_acc, r_score = _small_cluster_consolidation(
+    h_pos, s_pos, seed_assembly_acc, r_score = _small_cluster_seed_assembly(
         h_pos,
         s_pos,
         hw,
@@ -1548,20 +1436,20 @@ def run_hierarchy_floorplan(
         soft_region=soft_region,
         candidate_allowed=_placement_contract_allowed,
         structural_score_fn=_leaf_structural_score,
-        deadline=_deadline(float(const.HIER_SMALL_CLUSTER_CONSOLIDATION_BUDGET_S), rdeadline),
-        min_hard=max(1, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_HARD)),
-        max_hard=max(1, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_HARD)),
-        max_soft=max(0, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_SOFT)),
-        top_clusters=max(0, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_TOP)),
-        top_slot_clusters=max(0, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_SLOT_TOP)),
-        compact_scales=const.HIER_SMALL_CLUSTER_CONSOLIDATION_SCALES,
-        neighbor_shift_fractions=const.HIER_SMALL_CLUSTER_CONSOLIDATION_SHIFT_FRACTIONS,
-        soft_scales=const.HIER_SMALL_CLUSTER_CONSOLIDATION_SOFT_SCALES,
-        min_structural_gain=float(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_STRUCTURAL_GAIN),
-        min_proxy_gain=float(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_PROXY_GAIN),
+        deadline=_deadline(float(const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_BUDGET_S), rdeadline),
+        min_hard=max(1, int(const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MIN_HARD)),
+        max_hard=max(1, int(const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MAX_HARD)),
+        max_soft=max(0, int(const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MAX_SOFT)),
+        top_clusters=max(0, int(const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_TOP)),
+        top_slot_clusters=max(0, int(const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_SLOT_TOP)),
+        compact_scales=const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_SCALES,
+        neighbor_shift_fractions=const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_SHIFT_FRACTIONS,
+        soft_scales=const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_SOFT_SCALES,
+        min_structural_gain=float(const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MIN_STRUCTURAL_GAIN),
+        min_proxy_gain=float(const.HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MIN_PROXY_GAIN),
         max_scored=_pass_budget_remaining("small_cluster_seed_assembly", "exact"),
     )
-    seed_assembly_stats = getattr(_small_cluster_consolidation, "last_stats", {})
+    seed_assembly_stats = getattr(_small_cluster_seed_assembly, "last_stats", {})
     seed_assembly_enforce = _enforce_audit_checkpoint(
         "small_cluster_seed_assembly", return_report=True
     )
@@ -1858,211 +1746,6 @@ def run_hierarchy_floorplan(
             best_h, best_s, best_score = h_pos.copy(), s_pos.copy(), r_score
         _enforce_audit_checkpoint("region_round")
 
-    consolidation_before = float(r_score)
-    consolidation_t0 = time.monotonic()
-
-    h_pos, s_pos, consolidation_acc, r_score = _small_cluster_consolidation(
-        h_pos,
-        s_pos,
-        hw,
-        hh,
-        soft_hw,
-        soft_hh,
-        cw,
-        ch,
-        n,
-        rscorer,
-        r_score,
-        clusters=clusters,
-        cluster_softs=csofts,
-        edges=hierarchy.edges,
-        movable_h=movable[:n],
-        movable_soft=soft_mov,
-        hard_region=region,
-        soft_region=soft_region,
-        candidate_allowed=_placement_contract_allowed,
-        structural_score_fn=_leaf_structural_score,
-        deadline=_deadline(float(const.HIER_SMALL_CLUSTER_CONSOLIDATION_BUDGET_S), rdeadline),
-        min_hard=max(1, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_HARD)),
-        max_hard=max(1, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_HARD)),
-        max_soft=max(0, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_SOFT)),
-        top_clusters=max(0, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_TOP)),
-        top_slot_clusters=max(0, int(const.HIER_SMALL_CLUSTER_CONSOLIDATION_SLOT_TOP)),
-        compact_scales=const.HIER_SMALL_CLUSTER_CONSOLIDATION_SCALES,
-        neighbor_shift_fractions=const.HIER_SMALL_CLUSTER_CONSOLIDATION_SHIFT_FRACTIONS,
-        soft_scales=const.HIER_SMALL_CLUSTER_CONSOLIDATION_SOFT_SCALES,
-        min_structural_gain=float(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_STRUCTURAL_GAIN),
-        min_proxy_gain=float(const.HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_PROXY_GAIN),
-        max_scored=_pass_budget_remaining("small_cluster_consolidation", "exact"),
-    )
-    consolidation_stats = getattr(_small_cluster_consolidation, "last_stats", {})
-    consolidation_enforce = _enforce_audit_checkpoint(
-        "small_cluster_consolidation", return_report=True
-    )
-    if consolidation_enforce.get("restored"):
-        r_score = float(consolidation_enforce["proxy_after"])
-    if _hard_valid(h_pos) and r_score < best_score - 1.0e-9:
-        best_h, best_s, best_score = h_pos.copy(), s_pos.copy(), float(r_score)
-    _log(
-        f"  [hier] small-cluster consolidation: {consolidation_acc} accepts, "
-        f"eligible={int(consolidation_stats.get('eligible_clusters', 0))}, "
-        f"scored={int(consolidation_stats.get('scored', 0))}, "
-        f"proxy {consolidation_before:.4f}->{float(r_score):.4f}"
-    )
-    _record_plateau(
-        "small_cluster_consolidation",
-        consolidation_before,
-        float(r_score),
-        int(consolidation_acc),
-        time.monotonic() - consolidation_t0,
-        candidates=int(consolidation_stats.get("candidates", 0)),
-        legal=int(consolidation_stats.get("legal", 0)),
-        scored=int(consolidation_stats.get("scored", 0)),
-        hierarchy_rejects=int(consolidation_stats.get("hierarchy_rejects", 0)),
-        rollback_report=consolidation_enforce,
-        eligible_clusters=int(consolidation_stats.get("eligible_clusters", 0)),
-        selected_clusters=int(consolidation_stats.get("selected_clusters", 0)),
-        structural_rejects=int(consolidation_stats.get("structural_rejects", 0)),
-        legalized_candidates=int(consolidation_stats.get("legalized_candidates", 0)),
-        slot_candidates=int(consolidation_stats.get("slot_candidates", 0)),
-        slot_scored=int(consolidation_stats.get("slot_scored", 0)),
-        slot_accepts=int(consolidation_stats.get("slot_accepts", 0)),
-        best_structural_gain=float(consolidation_stats.get("best_structural_gain", 0.0)),
-        best_proxy_gain=float(consolidation_stats.get("best_proxy_gain", 0.0)),
-    )
-
-    subcluster_before = float(r_score)
-    subcluster_t0 = time.monotonic()
-    subcluster_acc = 0
-    subcluster_stats = _empty_pass_stats()
-    subcluster_stats.update({"parents": 0, "eligible_children": 0, "field_rejects": 0})
-    subcluster_enforce = _empty_audit_report()
-    if (
-        hierarchy.parent_clusters
-        and parent_region is not None
-        and child_search_confident
-        and _has_spare(
-            rdeadline,
-            float(const.HIER_SUBCLUSTER_RELOCATION_MIN_SPARE_S),
-            phase="subcluster_relocation",
-        )
-    ):
-        subcluster_deadline = _deadline(
-            float(const.HIER_SUBCLUSTER_RELOCATION_BUDGET_S),
-            rdeadline,
-        )
-
-        def _subcluster_candidate_allowed(trial_hard, trial_soft):
-            if hierarchy_quality_metric(trial_hard, clusters) > audit_limit + 1.0e-12:
-                return False
-            return bool(_multilevel_vector_contract(trial_hard, trial_soft)[0])
-
-        child_graph_field = _congestion_field(rscorer, nr, nc)
-        child_graph_tension = cluster_graph_tension(
-            h_pos,
-            hierarchy.subclusters,
-            hierarchy.subcluster_edges,
-            cw=float(cw),
-            ch=float(ch),
-            field=child_graph_field,
-            seed_hard_xy=seed_hard_for_tension,
-            confidence=hierarchy.subcluster_confidence,
-            samples=max(2, int(getattr(const, "HIER_GRAPH_TENSION_CORRIDOR_SAMPLES", 9))),
-        )
-
-        h_pos, s_pos, subcluster_acc, r_score = _subcluster_relocation(
-            h_pos,
-            s_pos,
-            hw,
-            hh,
-            soft_hw,
-            soft_hh,
-            cw,
-            ch,
-            n,
-            benchmark,
-            rscorer,
-            r_score,
-            child_clusters=hierarchy.subclusters,
-            parent_clusters=hierarchy.parent_clusters,
-            parent_children=hierarchy.parent_children,
-            cluster_softs=hierarchy.subcluster_softs,
-            movable_h=movable[:n],
-            soft_movable=soft_mov,
-            hard_parent_region=parent_region,
-            soft_parent_region=parent_soft_region,
-            child_graph_tension=child_graph_tension,
-            graph_priority_weight=float(const.HIER_SUBCLUSTER_GRAPH_PRIORITY_WEIGHT),
-            candidate_allowed=_subcluster_candidate_allowed,
-            deadline=subcluster_deadline,
-            top_children=max(1, int(const.HIER_SUBCLUSTER_RELOCATION_TOP_CHILDREN)),
-            top_swaps=max(0, int(const.HIER_SUBCLUSTER_RELOCATION_TOP_SWAPS)),
-            max_child_hard=max(2, int(const.HIER_SUBCLUSTER_RELOCATION_MAX_HARD)),
-            max_child_soft=max(0, int(const.HIER_SUBCLUSTER_RELOCATION_MAX_SOFT)),
-            compact_scale=float(const.HIER_SUBCLUSTER_RELOCATION_COMPACT_SCALE),
-            cold_percentile=float(const.HIER_SUBCLUSTER_RELOCATION_COLD_PCT),
-            max_components=max(1, int(const.HIER_SUBCLUSTER_RELOCATION_MAX_COMPONENTS)),
-            min_component_cells=max(
-                1,
-                int(const.HIER_SUBCLUSTER_RELOCATION_MIN_COMPONENT_CELLS),
-            ),
-            n_anchors=max(1, int(const.HIER_SUBCLUSTER_RELOCATION_ANCHORS)),
-            shift_fractions=const.HIER_SUBCLUSTER_RELOCATION_SHIFT_FRACTIONS,
-            min_field_drop=float(const.HIER_SUBCLUSTER_RELOCATION_MIN_FIELD_DROP),
-            min_gain=max(
-                float(const.HIER_SUBCLUSTER_RELOCATION_MIN_GAIN),
-                adaptive_floor_proxy_gain,
-            ),
-            max_scored=_pass_budget_remaining("subcluster_relocation", "exact"),
-        )
-        subcluster_stats.update(getattr(_subcluster_relocation, "last_stats", {}))
-        if subcluster_acc:
-            subhierarchy_contract_active = True
-        subcluster_enforce = _enforce_audit_checkpoint(
-            "subcluster_relocation",
-            return_report=True,
-        )
-        if subcluster_enforce.get("restored"):
-            r_score = float(subcluster_enforce["proxy_after"])
-        if _hard_valid(h_pos) and r_score < best_score - 1.0e-9:
-            best_h, best_s, best_score = h_pos.copy(), s_pos.copy(), float(r_score)
-        _log(
-            f"  [hier] child-cluster relocation: {subcluster_acc} accepts, "
-            f"eligible={int(subcluster_stats.get('eligible_children', 0))}, "
-            f"scored={int(subcluster_stats.get('scored', 0))}, "
-            f"proxy {subcluster_before:.4f}->{float(r_score):.4f}"
-        )
-    _record_plateau(
-        "subcluster_relocation",
-        subcluster_before,
-        float(r_score),
-        int(subcluster_acc),
-        time.monotonic() - subcluster_t0,
-        candidates=int(subcluster_stats.get("candidates", 0)),
-        legal=int(subcluster_stats.get("legal", 0)),
-        scored=int(subcluster_stats.get("scored", 0)),
-        hierarchy_rejects=int(subcluster_stats.get("hierarchy_rejects", 0)),
-        rollback_report=subcluster_enforce,
-        parents=int(subcluster_stats.get("parents", len(hierarchy.parent_clusters))),
-        eligible_children=int(subcluster_stats.get("eligible_children", 0)),
-        field_rejects=int(subcluster_stats.get("field_rejects", 0)),
-        swap_candidates=int(subcluster_stats.get("swap_candidates", 0)),
-        swap_legal=int(subcluster_stats.get("swap_legal", 0)),
-        swap_scored=int(subcluster_stats.get("swap_scored", 0)),
-        legalized_candidates=int(subcluster_stats.get("legalized_candidates", 0)),
-        best_candidate_gain=float(subcluster_stats.get("best_candidate_gain", 0.0)),
-        accepted_kind=str(subcluster_stats.get("accepted_kind", "none")),
-        graph_prioritized_children=int(subcluster_stats.get("graph_prioritized_children", 0)),
-        graph_tension_mean=float(subcluster_stats.get("graph_tension_mean", 0.0)),
-        multilevel_contract_active=bool(subhierarchy_contract_active),
-        subhierarchy_source=hierarchy.subhierarchy_source,
-        spatial_parent_count=int(len(inferred_parent_evidence)),
-        spatial_confidence_mean=(
-            float(np.mean(inferred_parent_confidence)) if inferred_parent_confidence else 0.0
-        ),
-        confidence_scheduled=bool(child_search_confident),
-    )
-
     pre_decomp_score = r_score
     decomp_gap = float("inf")
     decomp_skip = False
@@ -2199,7 +1882,6 @@ def run_hierarchy_floorplan(
                 rollback_report=decomp_enforce,
             )
     adjacent_transfer_t0 = time.monotonic()
-    adjacent_transfer_before = float(r_score)
     h_pos, s_pos, r_score, rscorer, adjacent_transfer_stats = run_adjacent_cluster_transfer(
         h_pos,
         s_pos,
@@ -2225,6 +1907,7 @@ def run_hierarchy_floorplan(
         max_intra_scored=int(const.HIER_ADJACENT_TRANSFER_MAX_INTRA_SCORED),
         max_inter_accepts=int(const.HIER_ADJACENT_TRANSFER_MAX_INTER_ACCEPTS),
     )
+    adjacent_transfer_before = adjacent_transfer_stats["baseline_proxy"]
     adjacent_transfer_accepts = int(adjacent_transfer_stats.get("inter_accepts", 0)) + int(
         adjacent_transfer_stats.get("intra_accepts", 0)
     )
@@ -2698,6 +2381,7 @@ def run_hierarchy_floorplan(
         float(const.HIER_PLATEAU_ESCAPE_MIN_GAIN),
         adaptive_floor_proxy_gain,
     )
+    # After swaps, each pass has its own time guard so region work cannot starve repair.
     soft_quota_scale = min(
         1.0,
         max(
@@ -2708,12 +2392,7 @@ def run_hierarchy_floorplan(
     )
     if n_soft and bool(np.any(soft_mov)) and _is_plateau(swap_record):
         escape_budget = float(const.HIER_PLATEAU_ESCAPE_BUDGET_S)
-        escape_spare = float(const.HIER_PLATEAU_ESCAPE_MIN_SPARE_S)
-        run_escape = _has_spare(
-            rdeadline,
-            escape_spare,
-            phase="plateau_escape_soft_relocation",
-        )
+        run_escape = _has_quota("plateau_escape_soft_relocation")
         schedule_payload = {
             "benchmark": pass_context.benchmark_name,
             "diagnostic_no_deadlines": pass_context.diagnostic_no_deadlines,
@@ -2722,12 +2401,12 @@ def run_hierarchy_floorplan(
             "has_spare": bool(run_escape),
             "trigger_pass": "region_swaps",
             "budget_s": escape_budget,
-            "min_spare_s": escape_spare,
+            "min_spare_s": 0.0,
         }
         log_plateau_event("hier_budget_schedule", **schedule_payload)
         if run_escape:
             plateau_escape_ran = True
-            escape_deadline = _deadline(escape_budget, rdeadline)
+            escape_deadline = _deadline(escape_budget)
             pre_escape_score = r_score
             escape_acc = 0
             escape_stats = _empty_pass_stats()
@@ -2814,7 +2493,7 @@ def run_hierarchy_floorplan(
                 rollback_report=escape_enforce,
                 quality=hierarchy_quality_metric(h_pos, clusters),
             )
-    post_micro_deadline = _deadline(float(const.HIER_POST_SWAP_MICRO_SHIFT_BUDGET_S), rdeadline)
+    post_micro_deadline = _deadline(float(const.HIER_POST_SWAP_MICRO_SHIFT_BUDGET_S))
     pre_post_micro_score = r_score
     post_micro_acc = 0
     post_micro_t0 = time.monotonic()
@@ -2894,16 +2573,8 @@ def run_hierarchy_floorplan(
     log_plateau_event("hier_budget_schedule", **superseded_soft_schedule)
     _log("  [hier] post-swap soft relocation: skipped, superseded by plateau escape")
     compound_record: PlateauTelemetry | None = None
-    if (
-        n_soft
-        and bool(np.any(soft_mov))
-        and _has_spare(
-            rdeadline,
-            float(const.HIER_COMPOUND_SOFT_MIN_SPARE_S),
-            phase="compound_soft_relocation",
-        )
-    ):
-        compound_deadline = _deadline(float(const.HIER_COMPOUND_SOFT_BUDGET_S), rdeadline)
+    if n_soft and bool(np.any(soft_mov)) and _has_quota("compound_soft_relocation"):
+        compound_deadline = _deadline(float(const.HIER_COMPOUND_SOFT_BUDGET_S))
         pre_compound_score = float(r_score)
         compound_t0 = time.monotonic()
         s_pos, compound_acc, r_score = _compound_soft_relocation(
@@ -2976,12 +2647,7 @@ def run_hierarchy_floorplan(
         and bool(np.any(soft_mov))
     ):
         escape_budget = float(const.HIER_PLATEAU_ESCAPE_BUDGET_S)
-        escape_spare = float(const.HIER_PLATEAU_ESCAPE_MIN_SPARE_S)
-        run_escape = _has_spare(
-            rdeadline,
-            escape_spare,
-            phase="plateau_escape_post_soft_relocation",
-        )
+        run_escape = _has_quota("plateau_escape_post_soft_relocation")
         schedule_payload = {
             "benchmark": pass_context.benchmark_name,
             "diagnostic_no_deadlines": pass_context.diagnostic_no_deadlines,
@@ -2990,12 +2656,12 @@ def run_hierarchy_floorplan(
             "has_spare": bool(run_escape),
             "trigger_pass": post_escape_trigger,
             "budget_s": escape_budget,
-            "min_spare_s": escape_spare,
+            "min_spare_s": 0.0,
         }
         log_plateau_event("hier_budget_schedule", **schedule_payload)
         if run_escape:
             plateau_escape_ran = True
-            escape_deadline = _deadline(escape_budget, rdeadline)
+            escape_deadline = _deadline(escape_budget)
             pre_escape_score = r_score
             escape_acc = 0
             escape_stats = _empty_pass_stats()
@@ -3085,21 +2751,9 @@ def run_hierarchy_floorplan(
     if n_soft and bool(np.any(soft_mov)):
         component_bias = _component_cleanup_bias(h_pos, s_pos)
         strong_budget = float(const.HIER_STRONG_SOFT_REPAIR_BUDGET_S)
-        min_spare = float(const.HIER_STRONG_SOFT_REPAIR_MIN_SPARE_S)
-        has_spare = _has_spare(
-            rdeadline,
-            min_spare,
-            phase="strong_soft_repair",
-        )
-        cleanup_reserved = _has_spare(
-            rdeadline,
-            float(const.HIER_COMPONENT_RESERVED_CLEANUP_S),
-            phase="strong_soft_repair",
-        )
+        strong_has_quota = _has_quota("strong_soft_repair")
         component_soft_trigger = bool(
-            component_bias["enabled"]
-            and component_bias["congestion_dominates"]
-            and cleanup_reserved
+            component_bias["enabled"] and component_bias["congestion_dominates"]
         )
         plateau_trigger = (
             _is_plateau(swap_record)
@@ -3111,14 +2765,7 @@ def run_hierarchy_floorplan(
             or compound_record.accepts > 0
             or compound_record.proxy_gain >= float(const.HIER_STRONG_SOFT_REPAIR_MIN_GAIN)
         )
-        plateau_soft_bonus = bool(
-            plateau_trigger
-            and _has_spare(
-                rdeadline,
-                float(const.HIER_PLATEAU_SOFT_REPAIR_BONUS_MIN_SPARE_S),
-                phase="strong_soft_repair",
-            )
-        )
+        plateau_soft_bonus = plateau_trigger and strong_has_quota
         scheduled_strong_budget = strong_budget + (
             float(const.HIER_PLATEAU_SOFT_REPAIR_BONUS_BUDGET_S) if plateau_soft_bonus else 0.0
         )
@@ -3135,7 +2782,7 @@ def run_hierarchy_floorplan(
             and nets_per_macro >= float(const.HIER_MEDIUM_SOFT_NETS_PER_MACRO_MIN)
             and nets_per_macro <= float(const.HIER_MEDIUM_SOFT_NETS_PER_MACRO_MAX)
         )
-        run_strong_soft = has_spare and (
+        run_strong_soft = strong_has_quota and (
             plateau_trigger or useful_soft_trigger or component_soft_trigger
         )
         schedule_payload = {
@@ -3143,7 +2790,7 @@ def run_hierarchy_floorplan(
             "diagnostic_no_deadlines": pass_context.diagnostic_no_deadlines,
             "pass_name": "strong_soft_repair",
             "run": bool(run_strong_soft),
-            "has_spare": bool(has_spare),
+            "has_spare": strong_has_quota,
             "plateau_trigger": bool(plateau_trigger),
             "plateau_soft_bonus": bool(plateau_soft_bonus),
             "useful_soft_trigger": bool(useful_soft_trigger),
@@ -3152,7 +2799,7 @@ def run_hierarchy_floorplan(
             "component_density": float(component_bias["density"]),
             "component_congestion": float(component_bias["congestion"]),
             "budget_s": scheduled_strong_budget,
-            "min_spare_s": min_spare,
+            "min_spare_s": 0.0,
             "rounds": int(scheduled_strong_rounds),
             "medium_soft_shape": bool(medium_soft_shape),
             "nets_per_macro": float(nets_per_macro),
@@ -3160,7 +2807,7 @@ def run_hierarchy_floorplan(
         log_plateau_event("hier_budget_schedule", **schedule_payload)
         pre_strong_score = float(r_score)
         if run_strong_soft:
-            strong_deadline = _deadline(scheduled_strong_budget, rdeadline)
+            strong_deadline = _deadline(scheduled_strong_budget)
             strong_acc = 0
             strong_stats = _empty_pass_stats()
             strong_t0 = time.monotonic()
@@ -3304,15 +2951,14 @@ def run_hierarchy_floorplan(
                 early_stop_reason=strong_early_stop_reason,
                 continue_min_gain=float(strong_continue_min_gain),
             )
+        else:
+            reason = "quota_exhausted" if not strong_has_quota else "no_trigger"
+            _log(f"  [hier] strong soft repair skipped: {reason}")
         strong_gain = max(0.0, float(pre_strong_score) - float(r_score))
-        medium_has_spare = _has_spare(
-            rdeadline,
-            float(const.HIER_MEDIUM_SOFT_MIN_SPARE_S),
-            phase="medium_soft_continuation",
-        )
+        medium_has_quota = _has_quota("medium_soft_continuation")
         run_medium_soft = bool(
             medium_soft_shape
-            and medium_has_spare
+            and medium_has_quota
             and strong_gain >= float(const.HIER_MEDIUM_SOFT_TRIGGER_GAIN)
         )
         medium_schedule = {
@@ -3320,7 +2966,7 @@ def run_hierarchy_floorplan(
             "diagnostic_no_deadlines": pass_context.diagnostic_no_deadlines,
             "pass_name": "medium_soft_continuation",
             "run": bool(run_medium_soft),
-            "has_spare": bool(medium_has_spare),
+            "has_spare": bool(medium_has_quota),
             "strong_soft_gain": float(strong_gain),
             "trigger_gain": float(const.HIER_MEDIUM_SOFT_TRIGGER_GAIN),
             "medium_soft_shape": bool(medium_soft_shape),
@@ -3329,12 +2975,12 @@ def run_hierarchy_floorplan(
             "num_macros": int(total_macros),
             "nets_per_macro": float(nets_per_macro),
             "budget_s": float(const.HIER_MEDIUM_SOFT_BUDGET_S),
-            "min_spare_s": float(const.HIER_MEDIUM_SOFT_MIN_SPARE_S),
+            "min_spare_s": 0.0,
             "rounds": int(const.HIER_MEDIUM_SOFT_ROUNDS),
         }
         log_plateau_event("hier_budget_schedule", **medium_schedule)
         if run_medium_soft:
-            medium_deadline = _deadline(float(const.HIER_MEDIUM_SOFT_BUDGET_S), rdeadline)
+            medium_deadline = _deadline(float(const.HIER_MEDIUM_SOFT_BUDGET_S))
             pre_medium_score = float(r_score)
             medium_acc = 0
             medium_stats = _empty_pass_stats()
@@ -3475,12 +3121,6 @@ def run_hierarchy_floorplan(
                 early_stop_reason=medium_early_stop_reason,
                 continue_min_gain=float(medium_continue_min_gain),
             )
-        else:
-            reason = "insufficient_spare" if not has_spare else "no_trigger"
-            _log(
-                "  [hier] strong soft repair skipped: "
-                f"{reason}, spare_min={min_spare:.1f}s, budget={strong_budget:.1f}s"
-            )
     hierarchy.location_graph.synchronize(h_pos, s_pos)
     graph_legalization_order = hierarchy.location_graph.legalization_order(order)
     legal_candidate = _will_legalize(
@@ -3619,13 +3259,14 @@ def run_hierarchy_floorplan(
         seed_subcluster_hierarchy_vector=seed_subcluster_hierarchy_vector,
         seed_parent_hierarchy_vector=seed_parent_hierarchy_vector,
         seed_island_limits=seed_island_limits,
-        subhierarchy_contract_active=bool(subhierarchy_contract_active),
+        subhierarchy_contract_active=False,
         legal=legal,
         s_pos=s_pos,
         cur_proxy=cur_proxy,
         best_h=best_h,
         best_s=best_s,
         best_score=best_score,
+        selected_seed=(seed_hard_for_tension, soft),
         audit_h=audit_h,
         audit_s=audit_s,
         audit_score=audit_score,

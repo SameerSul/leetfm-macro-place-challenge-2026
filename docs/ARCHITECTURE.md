@@ -102,16 +102,6 @@ benchmark input
        - keep strict hard and directly owned soft macros inside their frozen island boxes
        - on refined graphs with at most 64 hard macros, reject individual hard
          and soft candidates that fail the complete contract before exact scoring
-  -> small-leaf assembly replay after ordinary region relief
-  -> parent-bounded child-cluster search
-       - keep the production DREAMPlace/leaf partition unchanged
-       - require confidence >=0.65 for inferred child search; explicit parents bypass the gate
-       - rigidly translate hot child groups toward cold space inside the parent
-       - co-move every leaf-owned movable soft macro; bridge softs stay independent
-       - test sibling slot swaps inside the same parent
-       - when a rigid state is blocked, compact and legalize only the affected children
-       - enforce child and parent hierarchy contracts before exact mixed-group scoring
-       - activate the multilevel contract for later passes only after a move is retained
   -> exact-gated cluster decompression with composite hierarchy quality
        - large designs can order opportunities by hierarchy graph tension
   -> adjacent-cluster ownership transfer
@@ -131,18 +121,19 @@ benchmark input
        - hard-moving swap candidates must stay inside the hierarchy audit budget
        - exact-score two stable prefixes before the untouched suffix
        - optional micro-shift replay after each swap round
+  -> plateau escape for stalled swaps
   -> post-swap micro-shift replay
-  -> post-swap hard propose-all relocation with spare-budget additive candidates
   -> telemetry scheduler skips the duplicate ordinary post-swap soft pass
        - two clean attributable full suites produced 0 accepts in 34 runs
        - its time remains as deadline and final-audit headroom
-  -> plateau-triggered compound related-soft relocation
+  -> compound related-soft relocation
        - form groups only from explicit high-confidence path bundles
        - keep every member inside its individual hierarchy region
        - preserve group-relative geometry while testing pair/quartet/full-group shifts
        - enforce the six-component hierarchy contract before scoring
        - exact-score and accept only the completed multi-soft state
-  -> plateau- and component-aware strong soft repair when telemetry shows useful spare work
+  -> post-soft plateau escape if the first escape did not run
+  -> strong soft repair on a plateau, useful soft signal or dominant congestion
        - medium/large soft continuation runs only when structural shape and prior soft gain justify it
   -> coldspot tightening:
        - refresh current congestion field and cold-cell graph memory
@@ -170,14 +161,6 @@ benchmark input
        - run bounded hard/soft relocation, hard swaps only after useful released hard relocation, soft-involving swaps, and micro-shift polish
        - restore the best audit-passing exact-scored state seen inside the small-design pass
        - exact proxy, hard legality, and hierarchy audit budget remain the commit gates
-  -> topology-aware internal leaf survivor floorplanning
-       - derive a weighted induced graph for each eligible leaf directly from low-fanout nets
-       - use spectral coordinates to keep strongly connected hard macros adjacent
-       - classify macros by external-demand ratio and place them on the leaf side facing their weighted external centroid
-       - reserve a demand-scaled inset at those boundary ports and test 65%, 55%, and 45% utilization layouts
-       - move directly owned soft macros toward hard-affinity barycentres inside frozen island boxes
-       - affected-set legalize, enforce the complete hierarchy/island contract, and exact-score the complete hard/soft state
-       - schedule after the main congestion search so a small local win cannot replace a stronger downstream trajectory
   -> inter-macro void relocation survivor
        - preserve the verified opposing-edge corridor prefix and also extract hard-clear fragments between large macros and canvas edges
        - subtract intervening hard blockages before soft-only occupancy and track interior/edge provenance
@@ -209,7 +192,7 @@ benchmark input
        - reuse the canonical location graph to form 2–4 connected units within one leaf/child partition
        - keep fixed and bridge macros frozen; move complete explicit bundles rigidly
        - rank joint assignments to current slots and nearby cold tiles, then exact-score at most 16 per patch and 64 total
-       - spend at most 3 seconds of unused internal-floorplan/void search allowance
+       - spend at most 3 seconds of unused void relocation search allowance
        - retain only a complete-contract float32 gain above 0.000001 after fresh baseline/winner scoring
   -> final legality and bounds checks
   -> return center coordinates for hard and soft macros
@@ -342,17 +325,59 @@ for all designs. It ranks the existing region-bounded complete-unit relocations
 and swaps from one floor snapshot. The first 16 admitted candidates receive
 fresh exact scores; only the best gain above 1e-6 can commit. Fixed/bridge roles,
 explicit bundles, ownership, child/parent membership, all numeric contracts and
-float32 API legality remain protected. Scoring state restores the baseline on
-rejection or failure. Checkpoint hash, training names, candidate/exact counts,
+float32 API legality remain protected. If no move wins, the placer returns the
+validated, clamped float32 baseline. An invalid baseline requires a revalidated
+seed fallback. The final audit recomputes metrics on the returned coordinates.
+Checkpoint hash, training names, candidate/exact counts,
 retained gain and stage timing are recorded in plateau telemetry. CPU inference
 preserves the placer's RNG state and does not require a new GPU configuration.
 This pass's private score transactions do not repair the global rollback cache.
 
-The retained checkpoint was trained on 12 IBM designs. Full-suite evaluation is
-a reused benchmark measurement, not a fresh held-out claim. The
-[full run record](../ml_data/full_round/20261211/results.md) verifies every final
-output and documents IBM13's pre-transformer contract failure and retained
-repair. Do not treat that input as a contract-passing baseline. Other offline
+The [offline spatial transformer](HIERARCHY_EXPERIMENTS.md#spatial-transformer-training)
+adds a separate learned cross-attention block after the hierarchy encoder.
+Each moved member queries the nearest 16 stationary rectangles at its source
+and destination, including macros in other partitions. A shared-net input
+comes from complete pin incidence. The difference between destination and
+source context updates the member embedding before the move head pools the
+complete candidate. Only the offline model uses this path. The frozen prototype
+remains available for comparison. Production attention stays within each partition.
+
+The [offline consensus experiment](HIERARCHY_EXPERIMENTS.md#gpu-consensus)
+shares one immutable snapshot's neighborhoods, shared-net flags and attention
+layout across three rankers. The two spatial models run as a vectorized GPU
+batch. The hierarchy model scores the same moves separately on the GPU.
+Fusion gives one stable ordering per method before admission. All members
+share the same 16-score budget. Across independent designs the replay can
+prepare the next snapshot while the GPU ranks the current one and a CPU
+worker scores the previous one. Scoring state is private to each floor.
+
+The [placement integration test](HIERARCHY_EXPERIMENTS.md#consensus-placement-integration)
+runs one complete placement per spawned process. Each process owns the three
+frozen GPU models, placement state, DREAMPlace scratch directory and CPU scorer.
+Only the final ranker's logits and checkpoint metadata change inside that
+process. The original stable sort, admission, exact comparisons, rollback and
+final audits still run. A separate replay reconstructs the pre-ranking floor
+from the production run's retained coordinates and compares both final
+placements using the scalar evaluator and the saved contract limits.
+
+The [soft-margin diagnostic](HIERARCHY_EXPERIMENTS.md#soft-margin-transformer-refinement)
+starts from validated final coordinates. The frozen GPU ranker orders complete
+moves using original region features. Physical bounds remain mandatory.
+A distance penalty allows the search to leave a guide, while the active
+leaf, island, child and parent limits still apply. The search updates
+routing and density after each provisional move. It splits failing patches
+and independently scores feasible subsets.
+
+The offline run visits eight cell radii once in order (2, 0.5, 4, 0.25,
+1.5, 0.125, 3, 0.0625). It finalizes the last requested sweep, including
+shorter prefixes. Both the float32 corner and center-distance overlap tests
+must pass. If the corrected result loses its gain or fails the contract,
+the search restores the verified starting placement. Production keeps its
+separate 16-candidate budget.
+
+The retained checkpoint was trained on 12 IBM designs. Full-suite evaluations
+are retests. The [production scorecard](../ml_data/full_round/20261215_scheduled/results.md)
+includes the IBM13 seed fallback and the active hierarchy checks. Other offline
 policies, encoder fitting, replay protocols and rejected variants remain in
 [Hierarchy experiments](HIERARCHY_EXPERIMENTS.md).
 
@@ -374,11 +399,7 @@ flowchart TD
     R --> S0[Small-leaf seed assembly<br/>compact hard/owned-soft groups + whole-leaf slot exchanges]
     S0 --> J[Region-locked hard relocation + soft cleanup<br/>hard-containment prefilter before exact scoring]
     J --> A1[In-region micro-shift polish<br/>exact-improving winner must preserve complete contract]
-    A1 --> S1[Small-leaf assembly replay after ordinary relief]
-    S1 --> A2{Inferred child confidence >= 0.65<br/>or explicit/retained parent?}
-    A2 -->|Yes| A3[Parent-bounded child relocation<br/>or sibling slot swap; owned softs co-move]
-    A2 -->|No| V
-    A3 --> V[Exact-gated cluster decompression + graph-tension ordering]
+    A1 --> V[Exact-gated cluster decompression + graph-tension ordering]
     V --> V1[Adjacent-cluster hard-hard / soft-soft / hard-soft swaps and relocation<br/>transactional ownership transfer + exact density/congestion gate]
     V1 --> V2{Ownership transferred?}
     V2 -->|Yes| V3[Rebuild membership, graph adjacency, and regions<br/>then run one same-cluster repair round]
@@ -386,7 +407,7 @@ flowchart TD
     V3 --> T[Region-bounded hard-hard / hard-soft / soft-soft swaps<br/>two stable exact prefixes, untouched suffix on demand]
     T --> T1[Per-round micro-shift replay + audit checkpoint]
     T1 --> X[Post-swap micro-shift replay; telemetry skips duplicate ordinary post-swap soft pass]
-    X --> C1{Post-soft plateau and spare budget?}
+    X --> C1{Movable soft macros and compound quota?}
     C1 -->|Yes| C2[Explicit high-confidence soft-bundle relocation<br/>with final-state exact acceptance]
     C1 -->|No| X1
     C2 --> X1{Strong soft repair scheduled?}
@@ -396,9 +417,8 @@ flowchart TD
     L --> Z[Post-coldspot micro-shift replay]
     Z --> Z2{Small-design polish gated?}
     Z2 -->|Yes| Z3[Low-confidence hierarchy release + exact polish]
-    Z2 -->|No| Z4
-    Z3 --> Z4[Topology-aware internal leaf survivor]
-    Z4 --> Z5[Capacity-safe leaf and routing-only soft relocation<br/>interior/edge voids + exact gate]
+    Z2 -->|No| Z5
+    Z3 --> Z5[Capacity-safe leaf and routing-only soft relocation<br/>interior/edge voids + exact gate]
     Z5 --> M[Final hard + rich-vector hierarchy audit + rollback checkpoint]
     M --> M1[Bounded free-soft density relief<br/>freeze hierarchy + verify float32 proxy gain]
     M1 --> M2[Bounded joint cluster-tile rearrangement<br/>same leaf/child + fresh float32 exact gain]
@@ -414,7 +434,7 @@ flowchart TD
 | `src/utils/constants.py` | All tunable hierarchy constants (see appendix below). |
 | `src/placer/pipeline/macro_placer.py` | Production flow entrypoint; raises if `_hierarchy_floorplan()` cannot run. |
 | `src/placer/pipeline/hierarchy_floorplan.py` | The hierarchy pipeline itself: seed portfolio, region relief, swaps, and coldspot cleanup. |
-| `src/placer/local_search/cluster_consolidation.py` | Bounded small-leaf hard/owned-soft compaction and whole-leaf slot exchange with structural, contract, and exact-proxy gates. |
+| `src/placer/local_search/cluster_seed_assembly.py` | Bounded small-leaf hard/owned-soft compaction and whole-leaf slot exchange with structural, contract, and exact-proxy gates. |
 | `src/placer/pipeline/hierarchy_context.py` | Shared `PlacementState`, `PassContext`, `PassResult`, `PlateauTelemetry` used across pipeline stages. |
 | `src/placer/local_search/hierarchy_model.py` | Inferred hierarchy: active clusters, one parent/child level, soft roles, graphs, region builders. |
 | `src/placer/local_search/location_graph.py` | Persistent macro/cluster topology with live coordinates, sizes, ownership, adjacency, cluster centroids/bounds, graph-hop, and spatial-box queries. |
@@ -422,7 +442,6 @@ flowchart TD
 | `src/placer/local_search/hierarchy_quality.py` | Complete hierarchy vector, including cached-JIT stable nearest-four impurity selection. |
 | `src/placer/local_search/clusters.py` | Hard-cluster derivation, oversized-cluster splitting, region-box primitives. |
 | `src/placer/local_search/relocation.py` | Hard and soft relocation used by region-locked relief and post-swap polish. |
-| `src/placer/local_search/subcluster_relocation.py` | Parent-bounded child relocation and sibling slot swaps. |
 | `src/placer/local_search/hierarchy_swaps.py` | Region-bounded hard-hard, hard-soft, soft-soft swap relief. |
 | `src/placer/learning/` | Transformer inference, shared proposals and bounded final exact-gated refinement. |
 | `src/placer/local_search/cluster_tile_rearrange.py` | Final directional tile attribution and bounded joint assignments within immutable leaf/child partitions. |
@@ -525,30 +544,9 @@ its raw structural cut is at most 0.20, within-child mean distance improves by
 at least 10%, and combined confidence is at least 0.54. No child is recursively
 split. Parent and child layers each receive their own labels, hard/soft roles,
 cluster graph, confidence, regions, reference vector, and six-component limits.
-Inferred child relocation requires mean confidence at
-least 0.65; lower-confidence discovered structure remains audited and visible
-but does not spend exact-search work. Explicit and retained connectivity parents
-bypass this scheduling threshold.
-
-After ordinary active-cluster relocation, the child pass ranks hot eligible
-children and tests rigid translations toward cold connected components and
-available parent boundaries. It co-moves the child's owned movable soft macros.
-If rigid geometry overlaps, only the affected child set is compacted and spiral
-legalized against fixed outside macros. Siblings may also exchange slots; the
-same affected-only legalization is available when a rigid exchange is blocked.
-Every complete hard/soft state must remain in the parent regions and pass the
-active, child, and parent contracts before exact incremental scoring. The pass
-shares a 24-state quota, a 4s deadline guard, and requires a local exact gain of
-0.0001. Multilevel limits become authoritative for downstream passes and final
-rollback only after a child state is retained; pure discovery therefore cannot
-perturb an otherwise unchanged placement trajectory.
-
-The separate deepest-child internal search has been removed. Its isolated
-31-design ablation preserves every returned coordinate, score, and hierarchy
-measurement. Parent/child inference, whole-child relocation, sibling swaps, and
-all corresponding hierarchy contracts remain. The final cluster-tile pass
-provides bounded member rearrangement after the other search and checkpoint
-selection, without activating new downstream constraints.
+The final audit records both layers. Small-leaf assembly runs once before
+island freezing. Region relief proceeds directly to cluster decompression.
+The final tile and transformer passes preserve the leaf and child partitions.
 
 ### 2. Grouped DREAMPlace
 
@@ -835,11 +833,18 @@ scorer cache remained unchanged during batch trials.
 
 ### 9. Post-Swap Polish
 
-Hard propose-all relocation and soft relocation each run once more over the
-swap-relieved state with a stronger exact-gain margin, followed by a
-micro-shift replay. A budget-aware strong-soft-repair pass can spend any
-remaining time on soft macros (without reopening hard legality) when recent
-pass telemetry shows plateaued cleanup or a useful soft signal.
+The 40-second region guard ends after regional swaps. Later passes start
+their own clocks so a busy region search cannot consume the repair budget.
+At most one plateau escape runs (4 seconds), either before micro-shifts
+or after compound soft relocation. Micro-shifts have 8 seconds and compound
+relocation has 4 seconds.
+
+Strong soft repair has 12 seconds and two rounds. A plateau adds 4 seconds
+and one round within the same 40,000-score quota. Each lane stops on audit
+restoration or weak retained gain. A qualifying medium-sized design may
+continue for up to 6 seconds after sufficient retained gain. In post-swap
+schedule events, `has_spare` reports available quota and `min_spare_s` is zero.
+The end-to-end runtime can rise when earlier passes use the full region budget.
 
 ### 10. Coldspot Tightening
 
@@ -852,8 +857,8 @@ eligible cluster without a kick.
 
 ### 11. Final Audit and Bounded Relief
 
-Post-coldspot replay, eligible small-design polish, topology-aware leaf search,
-and hard-clear void relocation feed the final exact score directly. The finalizer
+Post-coldspot replay, eligible small-design polish, and hard-clear void
+relocation feed the final exact score directly. The finalizer
 keeps the lowest exact-scored legal checkpoint that passes the hard hierarchy
 budget, all six component limits, per-leaf island limits, and any active
 parent/child contract. Terminal disjoint-envelope packing and both repair
@@ -886,7 +891,7 @@ Bounded enumeration ranks joint assignments to the current slots and up to two
 cold tile centers. The rank is a proposal heuristic; hard legality, center
 regions, the complete hierarchy contract, and exact mixed-group scoring decide
 acceptance. There are at most 16 exact trials per patch and 64 overall. Search
-uses at most three seconds of unused internal-floorplan/void allowance; fresh
+uses at most three seconds of unused void relocation allowance; fresh
 baseline/winner scoring and final reporting are additional bounded work.
 The winner passes the API bounds clamp in float32 and fresh full scoring before
 commit, with a required gain above 0.000001. A failed check restores the input.
@@ -948,7 +953,7 @@ candidate or commit order.
 |---|---:|
 | region hard relocation | 2,600 |
 | region soft relocation | 24,000 |
-| parent-bounded child relocation / sibling swaps | 24 |
+| small-leaf seed assembly | 64 |
 | interleaved soft repair | 4,096 |
 | regional swaps | 72,000 |
 | regional-swap graph fallback | 100 |
@@ -1021,7 +1026,6 @@ HIER_SUBCLUSTER_SPATIAL_PRESSURE_WEIGHT=0.50
 HIER_SUBCLUSTER_SPATIAL_NEIGHBORS=8    HIER_SUBCLUSTER_SPATIAL_MAX_SOFT_DEGREE=24
 HIER_SUBCLUSTER_SPATIAL_MIN_COMPACTNESS_GAIN=0.10
 HIER_SUBCLUSTER_SPATIAL_MIN_CONFIDENCE=0.54
-HIER_SUBCLUSTER_RELOCATION_MAX_HARD=64
 HIER_GROUP_WEIGHT=8
 ```
 
@@ -1040,13 +1044,10 @@ HIER_REGION_DENSITY=0.65        REGION_BIAS=1.0
 HIER_REGION_ROUNDS=2            HIER_REGION_BUDGET_S=40
 HIER_REGION_ESCAPE_MIN=0.002
 HIER_REGION_COMPONENT_COLD_PCT=45     HIER_REGION_COMPONENT_MIN_CELLS=4
-HIER_SUBCLUSTER_RELOCATION_BUDGET_S=4 HIER_SUBCLUSTER_RELOCATION_MIN_SPARE_S=12
-HIER_SUBCLUSTER_RELOCATION_TOP_CHILDREN=4 HIER_SUBCLUSTER_RELOCATION_TOP_SWAPS=4
-HIER_SUBCLUSTER_RELOCATION_MIN_GAIN=0.0001
 HIER_PROPOSAL_CONGESTION_WEIGHT=2.5   HIER_PROPOSAL_DENSITY_WEIGHT=1.0
 HIER_PROPOSAL_OUTSIDE_RELIEF_MARGIN=0.08
 HIER_RELOC_PROPOSE_MIN_GAIN=0.0005
-HIER_COMPOUND_SOFT_BUDGET_S=4         HIER_COMPOUND_SOFT_MIN_SPARE_S=5
+HIER_COMPOUND_SOFT_BUDGET_S=4
 HIER_COMPOUND_SOFT_TOP_GROUPS=4       HIER_COMPOUND_SOFT_GROUP_SIZE=6
 HIER_COMPOUND_SOFT_COLD_PCT=35        HIER_COMPOUND_SOFT_ANCHORS=2
 HIER_COMPOUND_SOFT_SHIFT_FRACTIONS=0.25,0.5,1.0
@@ -1128,7 +1129,7 @@ side is colder than the cluster; component-guided expansion remains unchanged.
 **Post-swap / plateau scheduling**
 ```text
 HIER_POST_SWAP_MICRO_SHIFT_BUDGET_S=8   HIER_STRONG_SOFT_REPAIR_BUDGET_S=12
-HIER_STRONG_SOFT_REPAIR_MIN_SPARE_S=2   HIER_STRONG_SOFT_REPAIR_ROUNDS=2
+HIER_STRONG_SOFT_REPAIR_ROUNDS=2
 HIER_SOFT_QUOTA_REFERENCE_MACROS=1200   HIER_SOFT_QUOTA_MIN_SCALE=0.50
 HIER_PLATEAU_ACCEPT_RATE=0.002          HIER_PLATEAU_PROXY_GAIN=0.00005
 HIER_PLATEAU_ESCAPE_BUDGET_S=4

@@ -7,10 +7,54 @@ from collections.abc import Callable, Mapping, Sequence
 
 import numpy as np
 
-from placer.local_search.subcluster_relocation import (
-    _hard_state_is_legal,
-    _legalize_group_candidate,
-)
+from placer.legalize.spiral import _will_legalize
+from placer.shared.geometry import _hard_state_is_legal
+
+
+def _legalize_group_candidate(
+    hard_pos: np.ndarray,
+    members: np.ndarray,
+    targets: np.ndarray,
+    hard_parent_region: np.ndarray,
+    hw: np.ndarray,
+    hh: np.ndarray,
+    cw: float,
+    ch: float,
+    deadline: float | None,
+) -> "np.ndarray | None":
+    """Legalize only an affected group against fixed outside macros."""
+    trial = hard_pos.copy()
+    trial[members] = targets
+    movable = np.zeros(hard_pos.shape[0], dtype=bool)
+    movable[members] = True
+    outside = np.flatnonzero(~movable)
+    area = 4.0 * hw[members] * hh[members]
+    member_order = members[np.argsort(-area, kind="stable")]
+    order = [int(index) for index in outside]
+    order.extend(int(index) for index in member_order)
+    sizes = np.column_stack([2.0 * hw, 2.0 * hh])
+    legal = _will_legalize(
+        trial,
+        movable,
+        sizes,
+        hw,
+        hh,
+        cw,
+        ch,
+        hard_pos.shape[0],
+        deadline=deadline,
+        order=order,
+    )
+    placed = legal[members]
+    inside = (
+        (placed[:, 0] >= hard_parent_region[members, 0] - 1.0e-9)
+        & (placed[:, 0] <= hard_parent_region[members, 2] + 1.0e-9)
+        & (placed[:, 1] >= hard_parent_region[members, 1] - 1.0e-9)
+        & (placed[:, 1] <= hard_parent_region[members, 3] + 1.0e-9)
+    )
+    if not bool(np.all(inside)) or not _hard_state_is_legal(legal, hw, hh):
+        return None
+    return placed
 
 
 def _cluster_centroids(
@@ -53,7 +97,7 @@ def _neighbor_anchors(
     }
 
 
-def _small_cluster_consolidation(
+def _small_cluster_seed_assembly(
     hard_pos: np.ndarray,
     soft_pos: np.ndarray,
     hw: np.ndarray,
@@ -114,7 +158,7 @@ def _small_cluster_consolidation(
         "score_limit": score_limit,
         "quota_exhausted": bool(score_limit is not None and score_limit <= 0),
     }
-    _small_cluster_consolidation.last_stats = stats
+    _small_cluster_seed_assembly.last_stats = stats
     if not clusters or hard_region is None or soft_region is None:
         return hard_pos, soft_pos, 0, float(initial_score)
 
@@ -399,8 +443,8 @@ def _small_cluster_consolidation(
 
     stats["accepts"] = int(accepts)
     stats["quota_exhausted"] = bool(score_limit is not None and int(stats["scored"]) >= score_limit)
-    _small_cluster_consolidation.last_stats = stats
+    _small_cluster_seed_assembly.last_stats = stats
     return hard_pos, soft_pos, int(accepts), float(current_score)
 
 
-_small_cluster_consolidation.last_stats = {}
+_small_cluster_seed_assembly.last_stats = {}

@@ -37,19 +37,17 @@ Current behavior and validation:
   evidence, not confirmed IP boundaries. Retain bounded one/two-hop propagation
   and stable residual groups; routing-only cohorts never claim ownership.
 - Retain exactly one additional parent/child level. Geometry may reinforce
-  structural evidence but cannot create hierarchy edges. Whole-child relocation
-  and sibling-slot swaps remain; their contracts become active after a retained
-  child move. The separate deepest-child internal pass was removed after a
-  31-design isolated ablation preserved every coordinate, score, and hierarchy
-  metric. Consolidation stays because its removal regressed IBM02.
-- Late passes keep spectral leaf floorplanning and void/boundary relocation.
-  Final free-soft density relief freezes all hard/fixed macros, hierarchy roles,
+  structural evidence but cannot create hierarchy edges. Keep the
+  child and parent vectors for the final audit. Small-leaf seed assembly
+  runs once before island freezing. The later consolidation replay, whole-child
+  relocation with sibling swaps, and internal cluster floorplanning are removed.
+- Late passes keep void and boundary relocation. Final free-soft density relief freezes all hard/fixed macros, hierarchy roles,
   bundles, and direct hard-connected softs. Final cluster-tile search uses
   complete incident-net pressure and the canonical location graph to rearrange
   2–4 units within one leaf/child partition. Ownership, confidence, fixed and
   bridge macros stay immutable; complete explicit path bundles move rigidly.
   At most four patches test 16 exact candidates each, borrowing up to three
-  seconds of unused internal-floorplan/void allowance. Retained output must
+  seconds of unused void relocation allowance. Retained output must
   pass fresh clamped float32 scoring, hard legality, and the complete contract.
 - The validated tile replay improves 4/31 designs and leaves 27 unchanged.
   All outputs pass legality, complete contracts, four NG45 tag checks, and ten
@@ -59,17 +57,29 @@ Current behavior and validation:
 - The shared `_last_pos_cache` checkpoint-restore defect remains open. Its
   global repair was reverted after per-design regressions. Final density/tile
   transactions build fresh scoring state for their own baseline and winner;
-  do not describe that as a global repair.
+  do not describe that as a global repair. Adjacent transfer refreshes its own
+  baseline and reports both phase counters. Use the fresh baseline for retained
+  gain and keep the incoming proxy for restore diagnostics.
 - The final audit includes hard legality as well as hierarchy quality. An
   overlapping lower-proxy state must restore its legal checkpoint; a missing
-  valid checkpoint raises. Shared `hard_api_legal` matches the evaluator's
+  valid checkpoint raises. If final learned repair exhausts its candidates on
+  an invalid floor, revalidate the original selected seed at API precision
+  against the current hierarchy before restoration. A seed rollback is never
+  a transformer acceptance. If no move wins on a valid baseline, return its
+  clamped API coordinates and refresh the audit on that floor. When incoming
+  leaf stretch fails, admission can reject moves that still violate it using
+  the same centroid calculation.
+  All survivors require full contract checks. Shared `hard_api_legal` matches the evaluator's
   float32 box corners, including valid rounded contacts. Diagnostic affected-pair
   checks assume a legal baseline; complete final audits check every hard pair.
-- Preserve deterministic candidate order, exact-score quotas, and retained-gain
-  plateau scheduling. Do not truncate an ordered hot-source tail: later sources
-  can contain the retained improvements. Ordinary time guards still change
-  scheduling under contention; use fixed-work or same-input comparisons for
-  attribution, alongside ordinary-guard validation.
+- Preserve deterministic candidate order, exact-score quotas and retained-gain
+  plateau scheduling. The shared region deadline ends at regional swaps.
+  Post-swap passes use their own time guards. An expired region must never
+  suppress triggered strong soft repair. Check this with
+  `test/verification/_verify_post_swap_budget.py` in the DREAMPlace environment.
+  Keep the full ordered hot-source tail. Later sources can contain the retained
+  improvements. Local time guards can still change results under contention.
+  Use fixed-work or same-input comparisons alongside ordinary-guard validation.
 - Telemetry records proposed versus retained work, source revision/fingerprint,
   stage timing, and complete seed/final contracts. It writes schema-v2 rows to
   `ml_data/plateau_telemetry/plateau_telemetry.jsonl`, or
@@ -112,8 +122,43 @@ Current behavior and validation:
   SAC improves only one seed and remains an archived candidate. PPO/GAE passes
   both seeds at mean native proxy 1.2289215617 versus 1.2289239402 in four-step
   replay and is kept offline at `ml_data/hierarchy_training_trials/20261127/ppo/variant_0/policy.pt`.
-  The binary checkpoint remains the separate single-move ranker; no learned
-  model enters production. See the RL document for limits and exact protocols.
+  The binary checkpoint is the production single-move ranker. PPO stays offline.
+  The user authorized offline spatial training from scratch on 2026-12-14.
+  `train_hierarchy_spatial.py` fits matched hierarchy and spatial models on
+  the same 12 designs. `run_hierarchy_spatial.py --trial` compares both seeds,
+  including an inference mask for unconnected neighbors. Without `--trial`
+  it replays the frozen prototype. Preserve canonical edges, complete moves,
+  the five-design validation exclusion and the production checkpoint.
+  The offline consensus trial uses design-disjoint predictions for gate
+  training. Keep the original fold assignments, matched constant-weight
+  controls and one shared budget of 16 admitted candidates per method.
+  Pipeline overlap is only across independent snapshots with private scorers.
+  `run_consensus_placement.py` tests the equal three-model average in isolated
+  full placements. Its `--single 0` or `--single 1` option uses one frozen
+  spatial ranker and records that member’s checkpoint hash.
+  `replay_consensus_placement.py` restores the incoming floor
+  from production telemetry for paired comparisons. Both remain diagnostics.
+  `run_margin_refinement.py` runs offline GPU refinement on validated
+  final captures. Margins are soft guides in this diagnostic. Keep ownership,
+  fixed and bridge protections, rigid moves, original numeric hierarchy limits
+  and scalar final checks. The evaluator also computes overlap from float32
+  center differences. A rounded box contact can still fail that second check.
+  Require both tests before reporting an output. The repeated search uses its
+  own larger work budget and does not change production quotas.
+  Use the eight guided radii once. End with contact repair, fresh exact
+  scoring and the complete active contract. Shorter prefixes also finalize.
+  Sweeps 9–34 and their routing continuation have been removed.
+  Offline margin options include a single spatial seed, adaptive thinning of
+  extra targets and a matching unit policy from train_hierarchy_unit_policy.py.
+  Keep every source. run_late_budget_trial.py tests
+  reduced late-stage quotas on paired inputs outside production.
+  The margin CLI rejects designs in the checkpoint training list. Its
+  `--zero-logits` control retains the same margin penalty and proposal order
+  for ties. Record which designs influenced selection separately from fitting.
+  Treat the five IBM validation designs and the opened synthetic fixtures in
+  `ml_data/hierarchy_margins/20261215/holdout/` as retests. Check raw
+  netlist hashes for aliases before reporting independent evaluation.
+  See the hierarchy experiments document for the exact protocol.
   The subsequent `hierarchy_generator.py` / `run_hierarchy_generator.py` prototype
   generates continuous coordinates for up to four complete units per component,
   with all components decoded in parallel. It builds no position catalog.
@@ -665,3 +710,42 @@ but both same-weight quality means and all14 final placements are unchanged
 while exact scoring increases. Original proposal caps, contracts and the0.005
 transfer gate remain fixed. The original operator stays selected; defaults and
 the label-only fitting ablation exclude this control, with no latency claim.
+
+<!-- code-review-graph MCP tools -->
+## MCP Tools: code-review-graph
+
+**IMPORTANT: This project has a knowledge graph. ALWAYS use the
+code-review-graph MCP tools BEFORE using Grep/Glob/Read to explore
+the codebase.** The graph is faster, cheaper (fewer tokens), and gives
+you structural context (callers, dependents, test coverage) that file
+scanning cannot.
+
+### When to use graph tools FIRST
+
+- **Exploring code**: `semantic_search_nodes_tool` or `query_graph_tool` instead of Grep
+- **Understanding impact**: `get_impact_radius_tool` instead of manually tracing imports
+- **Code review**: `detect_changes_tool` + `get_review_context_tool` instead of reading entire files
+- **Finding relationships**: `query_graph_tool` with callers_of/callees_of/imports_of/tests_for
+- **Architecture questions**: `get_architecture_overview_tool` + `list_communities_tool`
+
+Fall back to Grep/Glob/Read **only** when the graph doesn't cover what you need.
+
+### Key Tools
+
+| Tool | Use when |
+| ------ | ---------- |
+| `detect_changes_tool` | Reviewing code changes — gives risk-scored analysis |
+| `get_review_context_tool` | Need source snippets for review — token-efficient |
+| `get_impact_radius_tool` | Understanding blast radius of a change |
+| `get_affected_flows_tool` | Finding which execution paths are impacted |
+| `query_graph_tool` | Tracing callers, callees, imports, tests, dependencies |
+| `semantic_search_nodes_tool` | Finding functions/classes by name or keyword |
+| `get_architecture_overview_tool` | Understanding high-level codebase structure |
+| `refactor_tool` | Planning renames, finding dead code |
+
+### Workflow
+
+1. The graph auto-updates on file changes (via hooks).
+2. Use `detect_changes_tool` for code review.
+3. Use `get_affected_flows_tool` to understand impact.
+4. Use `query_graph_tool` pattern="tests_for" to check coverage.

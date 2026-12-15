@@ -147,7 +147,7 @@ def test_adjacent_transfer_commits_proxy_and_density_congestion_winner(monkeypat
         hierarchy,
         plc,
         SimpleNamespace(),
-        1.2,
+        0.95,  # A stale incoming score must not set the gain baseline.
         candidate_allowed=lambda trial_hard, trial_soft: True,
         deadline=None,
         min_proxy_gain=0.1,
@@ -158,6 +158,10 @@ def test_adjacent_transfer_commits_proxy_and_density_congestion_winner(monkeypat
     )
 
     assert stats["inter_accepts"] == 1
+    assert stats["incoming_proxy"] == 0.95 and stats["baseline_proxy"] == 1.2
+    assert stats["transfer_proxy_gain"] == stats["baseline_proxy"] - score
+    assert stats["candidates"] == stats["legal"] == stats["scored"] == 1
+    assert "proxy_gain" not in stats
     assert score == 0.7
     assert np.allclose(moved_hard[1], hard[2])
     assert np.allclose(moved_hard[2], hard[1])

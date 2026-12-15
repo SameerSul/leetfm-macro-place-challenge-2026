@@ -179,7 +179,7 @@ class PlacementEpisode:
         self.version, self.done, self.latest = 0, False, None
 
     def is_legal(self, candidate, *, within_group=True):
-        from placer.local_search.subcluster_relocation import (
+        from placer.shared.geometry import (
             _hard_group_is_legal,
             _hard_state_is_legal,
         )

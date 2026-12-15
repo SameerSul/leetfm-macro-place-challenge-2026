@@ -11,20 +11,685 @@ The fixed checkpoint is
 `ml_data/hierarchy_training_update/20261126/experiment/binary_control/models.pt`.
 Its 12 IBM training designs make a full IBM sweep a reused benchmark, not a new
 held-out study. No new fit or other archived policy is promoted by integration.
-The [fresh full pipeline benchmark](../ml_data/full_round/20261211/results.md)
-passes all 17 final literal/legality/contract audits at mean proxy 1.2035622003.
-The transformer improves 16 outputs; IBM13's incoming contract failure is
-explicitly recorded and repaired by its retained move. Earlier offline-only statements below describe
-their recorded experiment stage; their frozen data, gates and decisions remain
-historical.
+The [production run with independent post-swap budgets](../ml_data/full_round/20261215_scheduled/results.md)
+averaged 1.223718759 on IBM and 0.719151331 on NG45. All 21 placements passed
+independent scoring, legality and active contracts. The transformer retained
+17 moves across 321 exact candidate scores. IBM13 required a seed fallback.
+The [December 11 run](../ml_data/full_round/20261211/results.md) had repaired
+IBM13 with a retained move. The two runs also differ in the earlier placement
+passes. Earlier experiment records retain their original settings and decisions.
 
+The [eight-sweep spatial retest](SINGLE_TRANSFORMER_EIGHT_20261215.md)
+used frozen spatial seed 0. The fresh 21-design mean fell from 1.127568830
+to 1.045772259. Every output passed the active checks. IBM10 exceeded one
+inactive child limit. On the same starting floors as the prior 34-sweep run,
+eight sweeps tested 87.12% fewer targets and retained 77.31% of the gain.
+
+The [earlier single spatial transformer retest](SINGLE_TRANSFORMER_SCHEDULED_20261215.md)
+used the frozen spatial seed 0 for ranking and 34 additional offline sweeps.
+The 21-design mean decreased from 1.127808684 to 1.021153109. Against the
+previous 34-sweep result, five improved, four regressed and twelve tied.
+The CSV records the five final exceptions to inactive child and parent limits.
+
+- [Refinement work and seed recovery](#refinement-work-and-seed-recovery)
+- [Independent refinement evaluation](#independent-refinement-evaluation)
+- [Routing and exchange refinement](#routing-and-exchange-refinement)
+- [Soft-margin transformer refinement](#soft-margin-transformer-refinement)
+- [GPU consensus](#gpu-consensus)
+- [Spatial transformer training](#spatial-transformer-training)
+- [Frozen spatial attention replay](#spatial-attention-replay)
 - [Reinforcement learning and iterative repair](#reinforcement-fine-tuning-of-the-hierarchy-graph-transformer)
 - [Encoder representation, supervised ranking and reproduction](#disjoint-hierarchy-encoder-experiment)
+
+## Refinement work and seed recovery
+
+The [efficiency trial](../ml_data/hierarchy_efficiency/20261215/) uses the
+previous full round's five IBM validation floors. All five are reused and
+excluded from the 12 training names. No synthetic test designs supplied
+feedback. The ordinary 17-design sweep includes the training designs.
+
+### Source and destination learning
+
+The offline unit transformer pools the original spatial logit, macro features
+and proposed displacement, position and pressure for each complete relocation.
+It attends over destinations for the same source. Exact individual gains supply
+a binary source label and the best eligible destination for positive sources.
+Sources with no eligible actions have no loss. A positive source with multiple
+choices can add one weighted displacement shared by all members. Original
+choices and swaps stay in the pool. The exact admission and retention checks
+still decide the output.
+
+Both seeds used 8,530 scored sources, including 1,957 positive sources, with
+960 updates per arm. Each paired control zeros the inputs in training and
+inference. A one-sweep screen required each policy to reduce mean exact proxy
+by more than 1e-6 against both its parent and its control. All 30 placements
+passed independent scalar, geometry and contract audits.
+
+| Spatial seed | Parent | Zero-input control | Unit policy | Added targets |
+|---|---:|---:|---:|---:|
+| 0 | 1.200031 | 1.201229 | 1.205516 | 241 |
+| 1 | 1.203777 | 1.195420 | 1.200197 | 353 |
+
+Neither seed beat its control. Training stops at the screen and the original
+production ranker stays selected. The screen tests the combined change to
+ranking and destinations. It does not isolate either contribution.
+
+### Paired work limits
+
+`run_margin_refinement.py --single 0` runs one frozen spatial ranker.
+The current schedule has eight guided sweeps. `--adaptive` reduces optional
+offset scales after two consecutive retained improvements of at most 0.1%
+each. A larger gain restores full expansion. Each sweep keeps every source,
+original move and boundary probe. The longer schedules below are historical.
+
+All arms use the same five starting placements at mean 1.231695. The
+consensus and zero-logit rows come from the archived full round. The new
+arms used 24 guided sweeps and ten routing or exchange sweeps per floor.
+The 20 new intermediate and final placements passed independent scalar,
+float32 geometry, fixed, bridge, rigid-bundle and complete contract audits.
+
+| Ordering and expansion | Mean proxy | Gain from mean | Targets tested |
+|---|---:|---:|---:|
+| Three-model average | 1.125465 | 8.62% | 7,249,554 |
+| Zero logits | 1.125478 | 8.62% | 7,324,050 |
+| Spatial seed 0 | **1.122606** | **8.86%** | 7,211,147 |
+| Spatial seed 0 with adaptive expansion | 1.126487 | 8.54% | 5,382,903 |
+
+The single model won four pairs against the average and lost IBM01.
+Adaptive expansion thinned 63 sweeps and cut trials by 25.35% against that
+single model. Four final proxies were worse. Keep it optional. The comparison
+measures search work under contention and supplies no wall-time or hardware
+utilization claim. The 10% mean target remains unmet.
+
+`run_late_budget_trial.py` previously replayed the internal floorplanner and void
+relocation. It now replays only void relocation. Each replay gets a new scorer
+and the same live contract. Deadlines are disabled for the 96 versus 48
+comparison. Intermediate scores are diagnostic. Only the complete pipeline
+can produce a validated placement.
+
+Across 17 paired inputs, reducing the internal cap saved 54 of 460 scores
+and lost a 0.000385 gain on IBM10. Reducing void relocation saved 671 of
+1,343 scores and increased proxy on IBM01, IBM03, IBM07, IBM12, IBM15 and
+IBM18. The remaining pairs were coordinate-identical. Six designs had intermediate hard or hierarchy
+failures in both arms, so these probes cannot certify final legality. The
+void relocation limit remains 96. Later work removed the internal floorplanner
+and the second consolidation pass. The [post-swap schedule](ARCHITECTURE.md#9-post-swap-polish)
+now gives micro-shifts and strong soft repair independent time guards.
+
+### Production recovery
+
+Adjacent transfer records the caller's score separately and starts its gain
+measurement from freshly scored coordinates. Phase counts now contribute to
+the pass total. IBM09 went from 1.284691 to 1.278152 on the original failing
+path. Its incoming 1.181451 belonged to a different state. The shared restore
+cache remains open.
+
+An invalid checkpoint can no longer block a valid replacement by having a
+lower proxy. When an invalid final input has no improving admissible repair,
+the selected seed must pass bounds, fixed coordinates, both overlap checks and
+the current complete hierarchy contract. A rollback receives no model credit.
+An invalid seed still raises.
+
+If the incoming leaf edge stretch is already out of bounds, final admission
+first computes that term from the same hard centroids, edge weights and
+canvas diagonal. A violation rejects the trial immediately. All other moves
+still require the complete contract. This saves repeated island and neighbor
+calculations while preserving proposal order, ties and exact quotas.
+
+The [paired admission replay](../ml_data/hierarchy_efficiency/20261215/edge.json)
+matched all 17 reference outputs, including score, coordinates, admission and
+rejection counts and retained indices across 93,610 candidates. Only IBM13 and
+IBM17 triggered the early check. In the reference experiment under contention
+these floors needed the selected seed after all 6,098 and 9,591 proposals
+failed. Their recovery scores were 1.444474 and 1.750613. Their final-stage
+replays with early rejection took 4.10 and 7.68 seconds. CPU contention and
+different measurement paths preclude a controlled speedup estimate.
+Separate ordinary final runs retained legal repairs at 1.130840 and 1.465943,
+matching the previous round's coordinates exactly.
+
+## Independent refinement evaluation
+
+On five newly generated designs, the frozen search improved every layout.
+Mean proxy fell **7.21% with consensus** and **7.26% with zero logits**.
+Consensus won two pairs. Its mean proxy was 0.051% higher than the
+control, with 10,913,463 trials versus 11,000,225. This small sample gives
+no evidence that learned ordering improves the search. The control retained
+the lower mean when omitting each design in turn. Excluding the corrected
+fixed-macro baseline gives reductions of 7.27% and 7.29%, respectively.
+
+| Layout | Baseline | Consensus | Zero logits |
+| --- | ---: | ---: | ---: |
+| Wide | 0.995785 | 0.905665 | 0.907260 |
+| Fixed, restored | 1.170397 | 1.090173 | 1.088109 |
+| SRAM | 4.110569 | 3.897135 | 3.894517 |
+| Dense | 1.317014 | 1.211251 | 1.209661 |
+| Sparse | 0.830693 | 0.712794 | 0.713523 |
+| Mean | 1.684892 | 1.563404 | 1.562614 |
+
+The [paired summary](../ml_data/hierarchy_margins/20261215/holdout/summary.json)
+uses the reduction in arithmetic mean proxy. Separate scalar scoring
+verified the five baselines and both arms after 24 and 34 sweeps.
+All 25 states passed both overlap conventions, fixed and bridge checks,
+rigid group checks, original active contracts and generated hierarchy truth
+checks. The [audit package](../ml_data/hierarchy_margins/20261215/holdout/results.zip)
+includes the coordinates, per-design records and frozen protocol.
+
+The 8.85% IBM improvement is a validation result. IBM01, IBM06, IBM10,
+IBM14 and IBM18 influenced ensemble selection and search settings. All
+five were excluded from weight updates. The 12 other IBM designs supplied
+49,130 eligible training labels, including 5,079 positive moves. Both
+training orders used the same split. The production checkpoint's original
+supervised fit and continuation used those same 12 names. Its earlier 46
+reinforcement learning episodes used only IBM02 and IBM07.
+
+The [lineage audit](../ml_data/hierarchy_margins/20261215/holdout/lineage.json)
+checked the saved weights, optimizer step counts, training label provenance,
+the earlier production checkpoints and 20 IBM refinement manifests.
+The [code-review-graph queries](../ml_data/hierarchy_margins/20261215/holdout/code_review_graph.json)
+trace the fitting and inference calls on a byte-checked snapshot. The
+training manifest hashes labels for both splits. Only training samples
+enter class weighting and optimizer updates. At replay the label files
+are checked by hash. Prediction uses the current placement and netlist.
+
+Before generating new designs, the [protocol](../ml_data/hierarchy_margins/20261215/holdout/protocol.json)
+fixed the checkpoints, search code, first five synthetic suite configurations
+and new seeds 67190210–67190214. All 22 raw netlist hashes were distinct.
+These are new instances of familiar synthetic families. They are now opened
+retests. No fitting or retuning used their scores.
+
+Each arm starts at the same production placement, including the production
+transformer's final pass. Both run 24 guided sweeps and ten routing and
+exchange sweeps. The control sets the three-model mean logit to zero, keeps
+the margin penalty and breaks ties in stable candidate order. Different
+trajectories can test different numbers of moves. This isolates the value
+of learned ordering during refinement. It does not measure the contribution
+of the initial production transformer.
+
+The original fixed-macro capture passed evaluator tolerance but failed
+the stricter equality check in both arms. Four fixed centers drifted by
+up to 0.0005002 units. We kept that capture, restored only the original
+fixed centers for both arms and verified legality, hierarchy and proxy
+before refinement. The [correction record](../ml_data/hierarchy_margins/20261215/holdout/blind_syn02_fixed/restored/correction.json)
+binds the two placements. The production path remains unchanged.
+
+The margin CLI rejects training names, marks the five IBM validation names
+as `reused_validation` and labels other inputs `unverified`. Naming alone
+cannot exclude aliases or prior tuning. Use `--zero-logits` in both stages
+for the control. The original experiment used the frozen runner with a
+zero-valued prediction function. The new switch skips model inference in
+that arm. The default reproduced IBM01's first sweep score and 17,166
+trials exactly. All 66 focused checks passed in both Python environments.
+
+## Routing and exchange refinement
+
+The December 15 offline continuation tested a further five to ten percentage
+points of improvement over the previous 7.85% on the same five IBM retests.
+Mean exact proxy fell another **1.09%** from 1.1347070 to **1.1223435**.
+Relative to the original 1.2313730 mean this gives **8.85%**, up 1.00
+percentage point. The additional target remains unmet.
+
+| Design | Previous proxy | After routing | Final proxy | Total reduction vs production |
+| --- | ---: | ---: | ---: | ---: |
+| IBM01 | 0.870527 | 0.861722 | 0.858740 | 10.74% |
+| IBM06 | 1.127955 | 1.120797 | 1.118680 | 7.91% |
+| IBM10 | 1.066053 | 1.051810 | 1.046334 | 12.38% |
+| IBM14 | 1.204312 | 1.201253 | 1.198864 | 6.43% |
+| IBM18 | 1.404689 | 1.392003 | 1.389100 | 7.67% |
+| Mean | 1.134707 | 1.125517 | 1.122343 | 8.85% |
+
+The [paired summary](../ml_data/hierarchy_margins/20261215/summary.json)
+binds each input to the verified 24-sweep output and original hierarchy
+capture. The [placements and per-design audits](../ml_data/hierarchy_margins/20261215/placements.zip)
+include float32 macro centers. Separate scalar PLCs verified the five
+intermediate and five final outputs, both overlap checks, fixed and bridge
+positions, rigid offsets and complete original contracts. No ownership
+changed. Some metrics worsened within their limits. IBM18 edge stretch rose
+by 0.013254. Eleven macros increased their distance outside their original
+region by more than five routing cells from the 24-sweep result. The largest
+increase was 6.69 cells. The largest cumulative increase from production
+remains about 13 cells.
+
+The initial experiment with global targets alone left IBM10 unchanged and
+allowed excursions over 20 extra cells. The retained experiment uses a
+stronger quadratic penalty of 1e-4 on new distance beyond the larger of six
+cells or the macro's existing excess. Both are soft guides. Complete
+nonoverlapping groups with members in different encoder partitions can
+translate together without changing membership. All members must be
+eligible and the entire group keeps a common offset at API precision.
+Directly hard-linked free softs and bridge members block these translations.
+No cross-partition swap is admitted.
+
+The GPU computes directed path costs between routing cells with horizontal
+and vertical prefix sums. Per-macro incident driver and sink counts weight
+these costs. The proposal estimate uses a star for multi-pin nets, stationary
+remote pin offsets and a center estimate for density and blockage. The top
+64 destinations per macro supply extra targets. Trial scoring uses actual
+routing and footprints. The original three frozen models prioritize sources
+within the soft and hard passes. Four relocation sweeps precede six more
+sweeps alternating two exchange passes with four finer relocation passes.
+An exchange source can score every available singleton of the same type in
+its own partition. Only fresh full-score gains passing the original gates
+can be retained.
+
+The ten additional sweeps tested **3,062,187** incremental candidates.
+Sweep times sum to 449 seconds under concurrent execution, excluding setup
+and independent audits. This is extra offline work. It gives no evidence of
+a placement speedup or generalization to new designs. The one-command
+IBM06 replay matched the two-stage result byte for byte. All 64 focused
+tests passed under both interpreters.
+
+The routing and exchange continuation has been removed from the runner.
+The archived measurements above retain the original schedule.
+
+## Soft-margin transformer refinement
+
+The 2026-12-14 offline trial targeted a 10% reduction from the mean exact
+proxy of five validated December 11 production placements. These are reused
+IBM validation designs. The [paired results](../ml_data/hierarchy_margins/20261214/summary.json)
+show a **7.85%** reduction in mean proxy. IBM10 cleared the 10% target.
+The aggregate target of 1.1082357165 remains unmet.
+
+| Design | Production | Fenced, 16 sweeps | Guided, 16 sweeps | Guided, 24 sweeps | Final gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| IBM01 | 0.962077 | 0.907362 | 0.875388 | 0.870527 | 9.52% |
+| IBM06 | 1.214767 | 1.169262 | 1.136688 | 1.127955 | 7.15% |
+| IBM10 | 1.194169 | 1.105169 | 1.079631 | 1.066053 | 10.73% |
+| IBM14 | 1.281305 | 1.228660 | 1.208082 | 1.204312 | 6.01% |
+| IBM18 | 1.504547 | 1.418952 | 1.407863 | 1.404689 | 6.64% |
+| Mean | 1.231373 | 1.165881 | 1.141531 | 1.134707 | 7.85% |
+
+The identical 16-sweep schedule improved the production mean by 5.32%
+with the original margins enforced on targets and 7.30% with soft guidance.
+The number of eligible trials changes with the margins and evolving floor.
+All arms use the same three frozen rankers. The comparison measures the
+search policy, with no estimate of the independent contribution of learned
+ordering. The extra work is substantial. The 24 sweeps tested 4,173,377
+incremental targets across five designs. Concurrent runs summed to about
+1,550 seconds of sweep time under contention, excluding startup, loading and
+independent audits. No production time-budget claim follows.
+
+Each sweep rebuilds the routing field and ranks proposals on the GPU.
+The model still sees the original region features. The first occurrence
+of a unit or swap in the stable ordering sets its search priority. A logit
+penalty of 0.1 per cell outside the region discourages excursions. Local
+expansion adds axial, diagonal and near-boundary targets. Incremental scoring
+uses current routing, density and wirelength. Each complete unit can change
+once per sweep. For each trial, the sum of positive horizontal and vertical
+excesses in grid cells across the move gives the distance. Increased squared
+distance costs 1e-5 per squared cell. Four additional disk sweeps bring the
+mean to 1.138574. The final four reduce the distance cost to 1e-6. The
+original unpenalized proxy decides retention.
+
+Movable unowned macros are independent singletons. Directly hard-linked
+unowned softs, fixed macros and bridges remain protected. Nonoverlapping
+evidence groups of up to 32 movable members can translate rigidly within
+one ownership partition. Overlapping or mixed-partition groups stay frozen.
+No ownership, hierarchy edge or numeric contract limit changes. Soft
+patches prioritize low additional distance from the owner per projected
+gain. Hard patches favor low displacement per gain. Rejected patches split
+in half with at most 15 attempts per class. Complete contract checks and
+fresh exact gains over 1e-6 govern each accepted patch.
+
+The first pilot exposed float32 corner contacts that fail center-distance
+overlap counting. Each stage now separates those contacts by moving eligible
+hard centers to the next representable value beyond contact. It rechecks
+both overlap conventions, legality, the original contracts and exact gain,
+restoring the stage input on failure. The original 16-sweep outputs were
+processed with this same finalizer before further search. An
+[independent audit](../ml_data/hierarchy_margins/20261214/audit.py) checked
+20 saved outputs across the four columns of experimental results (fenced,
+guided, disk and lighter penalty) using a separate scalar PLC, fixed and
+bridge coordinates, rigid translations and complete contracts.
+All passed. The [final placements and audits](../ml_data/hierarchy_margins/20261214/placements.zip)
+contain float32 center coordinates for each design. A single invocation of
+the consolidated runner reproduced the staged IBM01 coordinates byte for
+byte. Sixty focused tests passed in each Python environment.
+Twenty macros ended more than five **additional** cells beyond
+their starting excess. The largest increase was 12.995 cells on IBM10.
+The aggregate checks do not imply every individual macro stayed nearby.
+
+Run the current eight guided sweeps from the repository root. Use
+`--rounds` for a shorter prefix or `--fence` for the fenced control.
+Choose a separate output directory for each run.
+
+```bash
+rtk proxy dreamplace_build/dpenv/bin/python test/diagnostic/run_margin_refinement.py \
+  --single 0 --inputs ml_data/full_round/20261211/integrated_ibm \
+  --trial ml_data/hierarchy_spatial/20261214/scratch --out ml_data/new_margin_replay \
+  ibm01 ibm06 ibm10 ibm14 ibm18
+```
+
+## GPU consensus
+
+On 2026-12-14 the best offline result came from averaging three logits with
+equal weights. The members are the two spatial models and hierarchy control
+0 from the scratch trial below. Both learned gates beat their constant-weight
+controls but missed the strongest fixed rule. Keep the learned gates archived.
+Production uses its original single checkpoint.
+
+| Method | Mean exact proxy on the five reused validation designs |
+| --- | ---: |
+| Production ranker | 1.2288026199 |
+| Spatial 0 / 1 | 1.2286776350 / 1.2287066344 |
+| Hierarchy control 0 | 1.2288485529 |
+| Two spatial logits averaged or interleaved | 1.2286566348 |
+| Two spatial ranks averaged | 1.2286594399 |
+| **Three logits averaged** | **1.2286442293** |
+| Constant blend 0 / 1 | 1.2288485529 / 1.2288485529 |
+| Candidate-dependent blend 0 / 1 | 1.2286659436 / 1.2287509124 |
+
+The third member improved IBM01 relative to the two-model mean. The other
+four retained scores tied. Ranking uses one stable list and the first 16
+eligible scores per method and design. Interleaving takes the first occurrence
+in alternating prediction lists before filtering. The 60 replay outputs all
+passed fresh scalar scoring, legality, float32 hard-box and hierarchy audits.
+The winner was selected on these reused designs. Its generalization is unknown.
+
+Training uses two complementary six-design halves of the original 12 training
+designs. For each half, three temporary models train for 80 epochs from
+scratch and predict the other half. The consensus network learns exclusively
+from these out-of-fold logits. No validation design contributes to fitting.
+The 17 inputs are three logits, their mean, three absolute pair differences,
+pooled source and target density-plus-congestion values, absolute movement
+and target coordinates, and the four original candidate attributes. A
+16-unit ReLU layer and three-way softmax yield one convex blend per move.
+Constant controls feed the same network zeros while retaining the actual
+expert scores to blend. The two training orders use the same binary labels,
+class weights, Adam learning rate 0.003 and 240 updates apiece. Each learned
+seed must beat its constant control and the best fixed rule by more than
+1e-6 mean proxy for selection. The gate never sees exact labels at inference.
+
+To reproduce, use the existing scratch checkpoints and choose fresh outputs.
+The final command times both the equal blend and learned gate 0.
+
+```bash
+rtk uv run --frozen python test/diagnostic/fit_consensus_folds.py --out ml_data/new_folds
+rtk uv run --frozen python test/diagnostic/train_hierarchy_consensus.py \
+    --folds ml_data/new_folds --trial ml_data/hierarchy_spatial/20261214/scratch --out ml_data/new_gates
+rtk uv run --frozen python test/diagnostic/run_hierarchy_consensus.py \
+    --trial ml_data/hierarchy_spatial/20261214/scratch --gates ml_data/new_gates --out ml_data/new_replay
+rtk uv run --frozen python test/diagnostic/benchmark_hierarchy_consensus.py \
+    --trial ml_data/hierarchy_spatial/20261214/scratch --gates ml_data/new_gates --out ml_data/new_pipeline.json
+```
+
+The [training record](../ml_data/hierarchy_consensus/20261214/gates/manifest.json)
+identifies all three expert hashes and the design-disjoint predictions.
+[Rankings and votes](../ml_data/hierarchy_consensus/20261214/replay/rankings.json)
+include individual logits and weights on each admitted learned shortlist.
+See the [verified selection](../ml_data/hierarchy_consensus/20261214/replay/results.json).
+
+### Consensus timing
+
+For the three-model average on an RTX 4050 Laptop GPU, median warm ranking
+including a stable sort and return of the order took 138.47 ms on one CPU
+thread, 98.96 ms on GPU serially and 76.46 ms with the spatial pair batched.
+CPU feature preparation took a separate 164.78 ms median and staging took
+4.98 ms. Peak tracked GPU tensor allocation was 479.4 MiB. Each floor shared
+one set of physical neighbor IDs, shared-net flags and attention buckets.
+
+The [matched pipeline benchmark](../ml_data/hierarchy_consensus/20261214/process_pipeline.json)
+starts with five packed snapshots, then rebuilds spatial features, transfers
+tensors, predicts, sorts, checks admission and freshly scores 16 candidates
+per floor on private CPU scorers. Input parsing, initial proposal construction,
+worker startup and separate final scalar audits are outside the timing window.
+After one warm-up per method, each schedule ran three times. All selected
+indices and fresh scores matched exactly across schedules and agreed with
+the replay shortlists and archived gains within 1e-6.
+
+| Five-floor median | Serial | Overlapped | Wall time reduction |
+| --- | ---: | ---: | ---: |
+| Three-model average | 4.114 s | 2.986 s | 27.4% |
+| Learned gate 0 | 4.065 s | 2.971 s | 26.9% |
+
+The [initial thread workers](../ml_data/hierarchy_consensus/20261214/pipeline.json)
+gave 4.003 s serial and 4.018 s overlapped for the average. The retained
+benchmark uses a spawned preparation process, a GPU coordinator and a spawned
+CPU scoring process. Average CPU consumption across these processes rose from
+1.04 to 1.38 cores for the equal blend. Device-wide GPU utilization sampled
+with `nvidia-smi` at 250 ms intervals averaged 11.7% and 14.6% over the two
+schedules (49 and 34 samples). These short samples include unrelated device
+activity. The result measures throughput across independent floors. It cannot
+establish single-floor latency or a full placement speedup.
+
+### Consensus placement integration
+
+The integration diagnostic starts the regular placer with ordinary time
+guards, CPU DREAMPlace and a fresh seed cache per design. It replaces the
+final ranking call inside each isolated worker with the three-model GPU
+average. The trace's checkpoint field identifies the scratch manifest.
+Each summary records the individual checkpoint hashes, training names and
+production reference hash. No new fitting or ownership changes are involved.
+
+Use the pinned DREAMPlace interpreter from the repository root and fresh
+output directories. The two timing commands each include worker startup,
+checkpoint verification, placement, evaluator scoring and output capture.
+They schedule entire designs independently, unlike the packed replay's
+separate preparation and scoring processes.
+
+```bash
+rtk proxy dreamplace_build/dpenv/bin/python test/diagnostic/run_dreamplace_cuda_comparison.py \
+  --normal --gpu 0 --capture-final --out ml_data/new_parent ibm10 ibm01
+rtk proxy dreamplace_build/dpenv/bin/python test/diagnostic/run_consensus_placement.py \
+  --workers 1 --trial ml_data/hierarchy_spatial/20261214/scratch --out ml_data/new_serial ibm10 ibm01
+rtk proxy dreamplace_build/dpenv/bin/python test/diagnostic/run_consensus_placement.py \
+  --workers 2 --trial ml_data/hierarchy_spatial/20261214/scratch --out ml_data/new_parallel ibm10 ibm01
+rtk proxy dreamplace_build/dpenv/bin/python test/diagnostic/replay_consensus_placement.py \
+  --inputs ml_data/full_round/20261211/integrated_ibm --trial ml_data/hierarchy_spatial/20261214/scratch \
+  --out ml_data/new_pairs
+```
+
+The paired replay checks the production checkpoint and retained destinations
+before undoing the recorded move. It synchronizes the location graph, rebuilds
+the candidates, verifies the incoming proxy and score counts and runs the
+same exact-gated transaction. An independent scalar PLC checks both outputs.
+Use `--inputs ml_data/new_parent` to replay only the fresh production pair.
+
+#### Fresh placement results
+
+All six placements passed the unmodified evaluator with zero overlaps and
+passed the active hierarchy audits. The incoming float32 coordinates matched
+across production, both worker schedules and the December 11 captures. Both
+schedules returned identical final coordinates. Each method scored 16 moves
+per design.
+
+| Design | Production proxy | Three-model proxy | Production final pass | Serial three-model final pass |
+| --- | ---: | ---: | ---: | ---: |
+| IBM10 | 1.1941688470 | 1.1933574341 | 4.64 s | 5.69 s |
+| IBM01 | 0.9620773704 | 0.9616640707 | 1.53 s | 1.80 s |
+
+The [single-worker run](../ml_data/hierarchy_consensus/20261214/integration/serial/summary.json)
+took 170.21 s for both designs. The [two-worker run](../ml_data/hierarchy_consensus/20261214/integration/parallel/summary.json)
+took 130.59 s, a 23.3% reduction in wall time. Each schedule ran once on the
+RTX 4050 Laptop GPU. This compares concurrent and serial execution of the same
+ensemble. Its final pass took longer than the production ranker's on both
+designs. Ordinary guards changed the amount of work earlier in the flow.
+
+Device-wide [samples](../ml_data/hierarchy_consensus/20261214/integration/utilization.csv)
+at 500 ms intervals averaged 0.48% GPU activity during the sampled serial
+interval (312 samples, initial startup omitted) and 0.70% during the parallel
+interval (261 samples). Both peaked at 659 MiB. Sampling can miss short GPU
+bursts. The pinned PyTorch 2.4.1 runtime warned that vectorized efficient
+attention uses a slower fallback. There is no evidence of sustained GPU load.
+
+#### Paired placement replay
+
+The [paired audit](../ml_data/hierarchy_consensus/20261214/integration/audit.json)
+covers the original December 11 IBM suite. These post-tile inputs differ from
+the November snapshots used for voting experiments. The 12 training designs
+and five reused validation designs supply no new holdout evidence.
+
+| Retest | Production mean | Three-model mean | Better / equal / worse |
+| --- | ---: | ---: | ---: |
+| Five validation designs | 1.2313730183 | 1.2311210603 | 3 / 2 / 0 |
+| All 17 IBM designs | 1.2035622003 | 1.2034869747 | 6 / 5 / 6 |
+
+Consensus improved IBM01, 03, 07, 10, 14 and 17. IBM02, 04, 09, 11, 12 and
+16 regressed. The largest loss was 0.0011076 on IBM04. All five ties matched
+coordinates exactly. Across 93,966 proposals, both methods evaluated 263
+admitted candidates. Each had 16 slots per design, with only seven admissible
+moves on IBM13. Both repaired that incoming hierarchy violation with the same
+move. Consensus retained 16 moves and made 314 full exact calls including
+baseline, verification and restoration. All 34 outputs passed independent
+scalar, fixed, hard-box, bounds and complete hierarchy checks. The
+[per-design records](../ml_data/hierarchy_consensus/20261214/integration/replay/pairs/pairs.jsonl)
+include the input hashes and retained coordinates.
+
+The 55 focused tests passed under both the pinned and project interpreters.
+Keep the ensemble offline given the individual regressions, longer final
+pass and limited timing sample. Production continues to use the original
+single checkpoint.
+
+## Spatial transformer training
+
+The offline trial trains a two-block hierarchy transformer from scratch with
+and without an additional spatial cross-attention block. Both use width 32
+and two heads. The 25,551-parameter spatial model and 21,253-parameter
+control start with identical shared tensors. The spatial block has its own
+normalization, query, key, value and output projections. Its bias-free output
+projection starts at zero, so both models initially give identical scores.
+
+Each member queries 16 stationary neighbors per endpoint using the rectangle
+search below. Both endpoints share the same projections. Each head learns
+weights for 20 pair features. These comprise signed x/y offset, log-scaled
+positive clearance and projected overlap on each axis, shared partition,
+shared net, and sine and cosine of offsets at 1, 4 and 16 cycles per axis.
+Incidence includes high-fanout nets and repeated pins. Every member of a
+complete move is excluded from both lists. The learned difference in context
+enters the existing move head before member pooling. Only the frozen prototype
+uses a fixed proximity bias.
+
+Run both commands with fresh output directories. A trial uses its own
+`spatial-trial-v1` checkpoints. The production loader rejects this format.
+
+```bash
+rtk uv run --frozen python test/diagnostic/train_hierarchy_spatial.py \
+    --out ml_data/hierarchy_spatial/new_fit
+rtk uv run --frozen python test/diagnostic/run_hierarchy_spatial.py \
+    --trial ml_data/hierarchy_spatial/new_fit --out ml_data/hierarchy_spatial/new_replay
+```
+
+Append `--candidate 7230 ibm10` to the replay command for a single candidate.
+Only the complete five-design replay applies the selection rule. Each seed's
+default report explains its highest-ranked eligible spatial move. The masked
+arm removes each member's unconnected neighbors at both endpoints, leaving
+the encoder, candidate list, heat field and remaining keys unchanged. No slots
+are refilled. Ranks are one-based among eligible candidates. The signed
+`unconnected_logit_delta` subtracts the masked logit from the full logit.
+Positive `gain_from_unconnected` means access to these neighbors lowered
+mean exact proxy. This intervention measures the direct spatial path. The
+encoder and heat field can still carry indirect information.
+
+The immutable November 26 labels supply 49,130 eligible training moves,
+including 5,079 gains above 1e-6. The production checkpoint supplies the
+12 training names and a separate reference score. Neither fresh model uses
+its weights. Training uses deterministic CUDA, initialization seed 0, fixed
+training-order permutations 0 and 1, class-weighted binary cross entropy
+and fresh Adam at 0.003. Each arm uses 80 epochs of 12 updates. CPU replay
+compares the parent and both seeds of each arm on IBM01/06/10/14/18, a
+reused validation fold. Ranking uses the same first 16 admitted exact labels
+per model and design. Each retained output receives independent scalar,
+fixed-position, complete contract and float32 hard-box checks. Both spatial
+seeds must beat the parent and their corresponding control by more than 1e-6
+mean proxy for offline selection. The masked arm measures sensitivity only.
+
+### Scratch trial results (2026-12-14)
+
+Both seeds passed. The lower mean selects **spatial seed 0 for offline use**.
+All four fits completed 960 updates apiece. All 35 outputs passed scalar,
+legality, fixed-position and hierarchy checks with zero hard overlaps. The
+production reference ranked the same proposals once for both comparisons.
+
+| Mean exact proxy on five reused designs | Order 0 | Order 1 |
+| --- | ---: | ---: |
+| Production reference | 1.2288026199 | 1.2288026199 |
+| Fresh hierarchy control | 1.2288485529 | 1.2288413147 |
+| Spatial transformer | **1.2286776350** | 1.2287066344 |
+| Spatial with unconnected pairs masked | 1.2287255157 | **1.2287001812** |
+
+Access to unconnected neighbors improved seed 0 by 0.0000478807 and worsened
+seed 1 by 0.0000064531. Masking replaced 51/80 and 45/80 admitted candidate
+slots respectively. On IBM10 the move of `a38808` at candidate 8522 ranked
+second with full context and 22nd when masked for seed 0. Seed 1 ranked it
+50th with full context and second when masked. Only the top 16 are scored.
+The effect on which moves get scored is clear. The proxy benefit of this
+particular input did not repeat across seeds. This comparison also leaves
+the model's training exposure to unconnected neighbors intact.
+
+Local files under `ml_data/hierarchy_spatial/20261214/` include the
+[training manifest](../ml_data/hierarchy_spatial/20261214/scratch/manifest.json),
+[replay scores and selection](../ml_data/hierarchy_spatial/20261214/scratch_replay/results.json)
+and [candidate 8522 explanations](../ml_data/hierarchy_spatial/20261214/ibm10_candidate_8522.json).
+The selected model is `scratch/spatial_0.pt` with SHA-256
+`da2e14fa8f3ffadd195f766150f52cfb7eee7b68e6efda0b0c162f0a5a6a1c87`.
+The training designs were IBM02/03/04/07/08/09/11/12/13/15/16/17.
+The production checkpoint and its schema remain unchanged. No new holdout
+or end-to-end runtime conclusion follows from this replay.
+
+## Spatial attention replay
+
+On 2026-12-14 the frozen spatial variant lost to the production ranker on
+three of five reused validation designs. **Keep the production ranker.**
+The offline diagnostic can still identify which nearby macros affect a
+proposed move's spatial score.
+
+```bash
+rtk uv run --frozen python test/diagnostic/run_hierarchy_spatial.py \
+    --out ml_data/hierarchy_spatial/replay ibm10 ibm01 ibm06 ibm14 ibm18
+rtk uv run --frozen python test/diagnostic/run_hierarchy_spatial.py \
+    --out ml_data/hierarchy_spatial/example --candidate 7230 ibm10
+```
+
+Use a new output directory. The default report explains the first eligible
+spatial prediction per design. An explicit candidate is a zero-based index
+in the archived proposal list. The runner uses the November 26 IBM captures
+and labels, excludes all 12 checkpoint training designs, and verifies the
+reconstructed features and retained placements with the existing scalar replay.
+
+For each moved member, `test/diagnostic/hierarchy_spatial.py` finds the 16 nearest
+rectangles at each endpoint by Euclidean edge clearance in microns. The search
+scans all macros with bounded storage, breaks ties by index and excludes the
+entire move, including swap partners. Distances use float64 arithmetic on
+archived float32 normalized features. The frozen transformer's last attention
+block supplies the query, key, value and output projections. The destination
+query adjusts the source encoding for position, region margins and sampled
+congestion plus density. Fixed attention biases combine relative Fourier
+features at 1, 4 and 16 cycles per axis, size-scaled gaps, projected overlap
+and a factor of two in the unnormalized weight for same-partition neighbors.
+A zero-value key with zero logit allows weak attention even with a single
+neighbor. The move head receives the projected difference between destination
+and source contexts. No training, ownership changes or new hierarchy edges occur.
+
+Each design JSON ranks neighbors by absolute `logit_delta`. Positive values
+mean the neighbor raised the score. Masking removes every occurrence from
+both endpoint lists without refilling or changing the frozen encoder, floor or
+heat field. This measures sensitivity of this branch only. Attention averages
+over heads and moved members, gaps take the minimum across members, and
+`shares_net_with` lists moved members on common nets including high-fanout nets.
+For IBM10 candidate 7230, moving `a34925` reduced its gap to `Grp_2599` from
+12.29 to 1.42 µm. They share no net or partition. Masking that neighbor reduced
+the score by 0.756 logits. Candidate 2121 won on exact proxy in both arms.
+
+| Reused IBM snapshots | Mean exact proxy | Improved vs input | Legal and contract passing |
+| --- | ---: | ---: | ---: |
+| Frozen production ranker | 1.2288026199 | 5/5 | 5/5 |
+| Spatial attention | 1.2289079211 | 3/5 | 5/5 |
+
+Both arms used the same ordered proposals, eligibility labels and 16 admitted
+exact labels per design. Fresh scalar scoring confirmed all ten outputs with
+zero overlaps. IBM10 and IBM18 tied. Spatial ranking missed improvements on
+IBM01 and IBM06 and retained a smaller gain on IBM14. The earlier version
+without a zero-value key averaged 1.2289210573. The second replay followed
+the single-neighbor correction on the same designs. Neither run tests a
+newly trained branch or end-to-end speed. Local artifacts under
+`ml_data/hierarchy_spatial/20261214/with_null/` include per-design explanations,
+`proxy_results.json` and `results.json` with selected indices, source and label
+hashes, training names and checkpoint SHA-256
+`99063990532522a03e7bd6bd0b6204c1d56fbc04d1f8751d914bc09b35125ea9`.
 
 ## Reinforcement fine-tuning of the hierarchy graph transformer
 
 The selected offline research policies remain the schema-6 atomic transformer
-parents. No learned model runs in production. The frozen-parent pressure heads
+parents. Production uses the separate schema-1 ranker. The frozen-parent pressure heads
 pass two-seed quality gates on three reused folds, but fail both seeds on the
 reserved synthetic test family and are rejected. All ten reserved designs are
 now opened retests. Current measured blockers are candidate

@@ -8,7 +8,7 @@ from collections.abc import Callable
 import numpy as np
 
 from placer.local_search.fields import _density_field, weighted_congestion_field
-from placer.local_search.subcluster_relocation import _hard_group_is_legal
+from placer.shared.geometry import _hard_group_is_legal
 from placer.scoring.exact import exact_proxy_components
 from placer.scoring.incremental import IncrementalScorer
 
@@ -452,7 +452,8 @@ def run_adjacent_cluster_transfer(
         "component_rejects": 0,
         "attempts": 0,
         "accepted_kind": "none",
-        "proxy_gain": 0.0,
+        "incoming_proxy": float(initial_score),
+        "transfer_proxy_gain": 0.0,
         "density_congestion_gain": 0.0,
         "best_candidate_proxy_gain": float("-inf"),
         "best_candidate_density_congestion_gain": float("-inf"),
@@ -503,7 +504,12 @@ def run_adjacent_cluster_transfer(
         prefix = "inter" if intercluster else "intra"
         stats[f"{prefix}_candidates"] += len(proposals)
         baseline_full = np.vstack([hard_pos, soft_pos])
+        # A checkpoint restore may leave both the caller's score and the PLC cache stale.
+        if "baseline_proxy" not in stats:
+            plc._last_pos_cache = None
         baseline = exact_proxy_components(baseline_full, benchmark, plc)
+        if "baseline_proxy" not in stats:
+            initial_score = stats["baseline_proxy"] = float(baseline["proxy"])
         best = None
         phase_attempts = 0
         for proposal in proposals:
@@ -570,7 +576,7 @@ def run_adjacent_cluster_transfer(
         initial_score = float(components["proxy"])
         stats[f"{prefix}_accepts"] += 1
         stats["accepted_kind"] = str(proposal["kind"])
-        stats["proxy_gain"] += float(proxy_gain)
+        stats["transfer_proxy_gain"] += float(proxy_gain)
         stats["density_congestion_gain"] += float(dc_gain)
         return True
 
@@ -581,6 +587,9 @@ def run_adjacent_cluster_transfer(
         transferred = True
     if transferred:
         run_phase(False, max_intra_scored)
+    stats.setdefault("baseline_proxy", float(initial_score))
+    for key in ("candidates", "legal", "scored"):
+        stats[key] = stats[f"inter_{key}"] + stats[f"intra_{key}"]
     run_adjacent_cluster_transfer.last_stats = stats
     return hard_pos, soft_pos, float(initial_score), scorer, stats
 

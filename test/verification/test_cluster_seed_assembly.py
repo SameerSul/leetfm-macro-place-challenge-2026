@@ -6,7 +6,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from placer.local_search.cluster_consolidation import _small_cluster_consolidation
+from placer.local_search.cluster_seed_assembly import _small_cluster_seed_assembly
 
 
 def _assembly_score(hard, soft):
@@ -36,7 +36,7 @@ class _AssemblyScorer:
         self.commits += 1
 
 
-def test_small_cluster_consolidation_improves_structure_and_exact_score():
+def test_small_cluster_seed_assembly_improves_structure_and_exact_score():
     hard = np.asarray([[4.0, 10.0], [10.0, 10.0], [17.0, 17.0]])
     soft = np.asarray([[13.0, 10.0]])
     scorer = _AssemblyScorer(hard, soft)
@@ -44,7 +44,7 @@ def test_small_cluster_consolidation_improves_structure_and_exact_score():
     hard_region = np.tile(np.asarray([0.5, 0.5, 19.5, 19.5]), (3, 1))
     soft_region = np.tile(np.asarray([0.5, 0.5, 19.5, 19.5]), (1, 1))
 
-    new_hard, new_soft, accepts, score = _small_cluster_consolidation(
+    new_hard, new_soft, accepts, score = _small_cluster_seed_assembly(
         hard.copy(),
         soft.copy(),
         np.full(3, 0.5),
@@ -82,7 +82,7 @@ def test_small_cluster_consolidation_improves_structure_and_exact_score():
     )
 
 
-def test_small_cluster_consolidation_exchanges_interleaved_leaf_slots():
+def test_small_cluster_seed_assembly_exchanges_interleaved_leaf_slots():
     hard = np.asarray([[2.0, 10.0], [4.0, 10.0], [16.0, 10.0], [18.0, 10.0]])
     soft = np.asarray([[3.0, 10.0], [17.0, 10.0]])
 
@@ -112,7 +112,7 @@ def test_small_cluster_consolidation_exchanges_interleaved_leaf_slots():
     scorer = SlotScorer()
     region = np.tile(np.asarray([0.5, 0.5, 19.5, 19.5]), (4, 1))
     soft_region = np.tile(np.asarray([0.5, 0.5, 19.5, 19.5]), (2, 1))
-    new_hard, new_soft, accepts, score = _small_cluster_consolidation(
+    new_hard, new_soft, accepts, score = _small_cluster_seed_assembly(
         hard.copy(),
         soft.copy(),
         np.full(4, 0.4),
@@ -147,4 +147,4 @@ def test_small_cluster_consolidation_exchanges_interleaved_leaf_slots():
     assert np.mean(new_hard[:2, 0]) == 17.0
     assert np.mean(new_hard[2:, 0]) == 3.0
     assert new_soft[:, 0].tolist() == [17.0, 3.0]
-    assert _small_cluster_consolidation.last_stats["slot_accepts"] == 1
+    assert _small_cluster_seed_assembly.last_stats["slot_accepts"] == 1

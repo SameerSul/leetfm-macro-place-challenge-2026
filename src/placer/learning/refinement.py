@@ -46,10 +46,11 @@ def _load_model(path):
 
 def final_transformer_relief(
     hard, soft, benchmark, plc, hierarchy, candidate_allowed, *, hard_region, soft_region,
+    fallback_seed=None,
 ):
     """Compare at most 16 admitted candidates from one immutable floor snapshot."""
     model, digest, training_names = _load_model(ROOT / const.HIER_TRANSFORMER_CHECKPOINT)
-    stats = dict(candidates=0, scored=0, accepts=0, hierarchy_rejects=0,
+    stats = dict(candidates=0, scored=0, accepts=0, hierarchy_rejects=0, restored_seed=False,
                  full_exact_scored=0, checkpoint_sha256=digest,
                  checkpoint_train=training_names, retained_indices=[],
                  retained_before=[], retained_after=[])
@@ -110,7 +111,26 @@ def final_transformer_relief(
         hard_valid = hard_api_legal(best[:n], benchmark.macro_sizes.numpy()[:n],
                                     (benchmark.canvas_width, benchmark.canvas_height))
         if not valid or not hard_valid or not candidate_allowed(best[:n], best[n:]):
-            raise RuntimeError(f"transformer winner fails final legality/contract: {issues}")
+            if best is not baseline or fallback_seed is None:
+                raise RuntimeError(f"transformer winner fails final legality/contract: {issues}")
+            # Restore the selected seed only after all repair candidates fail.
+            from macro_place.objective import compute_overlap_metrics
+
+            seed = clamp_in_bounds(torch.from_numpy(np.vstack(fallback_seed).astype(np.float32)), benchmark)
+            xy = seed.numpy()
+            valid, issues = validate_placement(seed, benchmark)
+            fixed = benchmark.macro_fixed.numpy()
+            if (not valid or not np.array_equal(xy[fixed], benchmark.macro_positions.numpy()[fixed])
+                    or not hard_api_legal(xy[:n], benchmark.macro_sizes.numpy()[:n],
+                                          (benchmark.canvas_width, benchmark.canvas_height))
+                    or compute_overlap_metrics(seed, benchmark)["overlap_count"]
+                    or not candidate_allowed(xy[:n], xy[n:])):
+                raise RuntimeError(f"no legal contract-passing seed to restore: {issues}")
+            restored_score = exact(xy)
+            stats["restored_seed"] = True
+            hierarchy.location_graph.synchronize(xy[:n], xy[n:])
+            retained = xy
+            return xy[:n].astype(float), xy[n:].astype(float), before, restored_score, stats
         verified = exact(best)
         if best_score < before - 1e-6 and verified < before - 1e-6:
             stats["accepts"] = 1
@@ -121,7 +141,7 @@ def final_transformer_relief(
             hierarchy.location_graph.synchronize(best[:n], best[n:])
             retained = best
             return best[:n].astype(np.float64), best[n:].astype(np.float64), before, verified, stats
-        best = baseline
-        return hard, soft, before, before, stats
+        # The original centers can be outside the canvas before API clamping.
+        return positions[:n], positions[n:], before, before, stats
     finally:
         exact(retained)

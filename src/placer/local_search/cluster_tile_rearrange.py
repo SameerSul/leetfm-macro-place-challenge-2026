@@ -7,7 +7,7 @@ import numpy as np
 import torch
 
 from placer.local_search.fields import cold_connected_component_target_pool
-from placer.local_search.subcluster_relocation import _hard_group_is_legal, _hard_state_is_legal
+from placer.shared.geometry import _hard_group_is_legal, _hard_state_is_legal
 from placer.plc.placement import clamp_in_bounds
 from placer.routing.apply import (
     _apply_macro_routing_subset, _apply_net_routing_struct, _build_net_routing_struct,

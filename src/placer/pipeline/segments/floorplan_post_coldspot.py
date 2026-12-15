@@ -12,12 +12,10 @@ from placer.local_search.fields import (
     cold_connected_component_target_pool,
     weighted_congestion_field,
 )
-from placer.local_search.cluster_internal_floorplan import (
-    _topology_aware_cluster_floorplan,
-)
 from placer.local_search.cluster_void_relocation import _void_cluster_relocation
 from placer.local_search.cluster_tile_rearrange import final_cluster_tile_relief
 from placer.local_search.hierarchy_quality import (
+    edge_stretch_exceeded,
     hierarchy_island_contract,
     hierarchy_island_metrics,
     hierarchy_quality_vector,
@@ -136,6 +134,7 @@ def run_post_coldspot_finalize(
     best_h: np.ndarray,
     best_s: np.ndarray,
     best_score: float,
+    selected_seed: tuple[np.ndarray, np.ndarray],
     audit_h: np.ndarray,
     audit_s: np.ndarray,
     audit_score: float,
@@ -492,7 +491,7 @@ def run_post_coldspot_finalize(
         score: float,
     ) -> tuple[bool, float]:
         nonlocal audit_checkpoint_h, audit_checkpoint_s
-        nonlocal audit_checkpoint_score, audit_checkpoint_quality
+        nonlocal audit_checkpoint_score, audit_checkpoint_quality, audit_checkpoint_vector_passed
         if not _is_hard_valid(hard_xy):
             return False, float("inf")
         quality = hierarchy_quality_metric_fn(hard_xy, clusters)
@@ -501,11 +500,13 @@ def run_post_coldspot_finalize(
         vector_passed = _vector_contract(hard_xy, soft_xy)
         if not vector_passed:
             return False, float(quality)
-        if float(score) < audit_checkpoint_score - 1e-9 or audit_checkpoint_quality > audit_limit:
+        if (not audit_checkpoint_vector_passed or audit_checkpoint_quality > audit_limit
+                or float(score) < audit_checkpoint_score - 1e-9 or not _is_hard_valid(audit_checkpoint_h)):
             audit_checkpoint_h = np.array(hard_xy, dtype=np.float64, copy=True)
             audit_checkpoint_s = np.array(soft_xy, dtype=np.float64, copy=True)
             audit_checkpoint_score = float(score)
             audit_checkpoint_quality = float(quality)
+            audit_checkpoint_vector_passed = True
             return True, float(quality)
         return False, float(quality)
 
@@ -1024,83 +1025,6 @@ def run_post_coldspot_finalize(
             num_macros=int(n) + int(n_soft),
         )
 
-    # Run topology-aware leaf organization as a survivor pass. Earlier
-    # scheduling produced small exact local gains but perturbed the much larger
-    # region-swap trajectory (notably on IBM02). At this point the hierarchy
-    # and island boxes are immutable, so every retained layout is an additive
-    # final improvement rather than a replacement search trajectory.
-    internal_t0 = time.monotonic()
-    internal_before = float(cur_proxy)
-    internal_scorer = IncrementalScorer(
-        plc,
-        benchmark,
-        np.vstack([legal, s_pos]).astype(np.float64),
-    )
-    legal, s_pos, internal_acc, cur_proxy = _topology_aware_cluster_floorplan(
-        plc,
-        legal,
-        s_pos,
-        hw,
-        hh,
-        cw,
-        ch,
-        n,
-        internal_scorer,
-        cur_proxy,
-        labels=hierarchy.labels,
-        clusters=clusters,
-        cluster_softs=csofts,
-        movable_h=movable[:n],
-        movable_soft=soft_mov,
-        hard_region=region,
-        soft_region=soft_region,
-        candidate_allowed=_vector_contract,
-        deadline=_deadline(float(const.HIER_INTERNAL_FLOORPLAN_BUDGET_S), None),
-        min_hard=max(2, int(const.HIER_INTERNAL_FLOORPLAN_MIN_HARD)),
-        max_hard=max(2, int(const.HIER_INTERNAL_FLOORPLAN_MAX_HARD)),
-        max_soft=max(0, int(const.HIER_INTERNAL_FLOORPLAN_MAX_SOFT)),
-        top_clusters=max(0, int(const.HIER_INTERNAL_FLOORPLAN_TOP)),
-        max_fanout=max(2, int(const.HIER_INTERNAL_FLOORPLAN_MAX_FANOUT)),
-        utilization_variants=const.HIER_INTERNAL_FLOORPLAN_UTILIZATIONS,
-        transforms=const.HIER_INTERNAL_FLOORPLAN_TRANSFORMS,
-        boundary_threshold=float(const.HIER_INTERNAL_FLOORPLAN_BOUNDARY_RATIO),
-        boundary_channel_frac=float(const.HIER_INTERNAL_FLOORPLAN_CHANNEL_FRAC),
-        min_proxy_gain=float(const.HIER_INTERNAL_FLOORPLAN_MIN_PROXY_GAIN),
-        max_scored=max(0, int(const.HIER_INTERNAL_FLOORPLAN_MAX_SCORED)),
-    )
-    internal_stats = getattr(_topology_aware_cluster_floorplan, "last_stats", {})
-    internal_elapsed = time.monotonic() - internal_t0
-    _update_audit_checkpoint(legal, s_pos, float(cur_proxy))
-    if float(cur_proxy) < float(best_score) - 1.0e-9:
-        best_h, best_s, best_score = legal.copy(), s_pos.copy(), float(cur_proxy)
-    _log(
-        f"  [hier] final internal topology floorplan: {internal_acc} accepts, "
-        f"eligible={int(internal_stats.get('eligible_clusters', 0))}, "
-        f"boundary={int(internal_stats.get('boundary_macros', 0))}, "
-        f"scored={int(internal_stats.get('scored', 0))}, "
-        f"proxy {internal_before:.4f}->{float(cur_proxy):.4f}"
-    )
-    _record_plateau(
-        "internal_cluster_floorplan",
-        internal_before,
-        float(cur_proxy),
-        int(internal_acc),
-        time.monotonic() - internal_t0,
-        candidates=int(internal_stats.get("candidates", 0)),
-        legal=int(internal_stats.get("legal", 0)),
-        scored=int(internal_stats.get("scored", 0)),
-        hierarchy_rejects=int(internal_stats.get("hierarchy_rejects", 0)),
-        eligible_clusters=int(internal_stats.get("eligible_clusters", 0)),
-        selected_clusters=int(internal_stats.get("selected_clusters", 0)),
-        boundary_macros=int(internal_stats.get("boundary_macros", 0)),
-        legalized_candidates=int(internal_stats.get("legalized_candidates", 0)),
-        best_proxy_gain=float(internal_stats.get("best_proxy_gain", 0.0)),
-    )
-
-    # Use capacity in corridors bounded by large hard macros only after the
-    # ordinary search trajectory and internal leaf organization are complete.
-    # Whole-leaf movement preserves every label; the rich vector/island gate
-    # decides whether the graph-directed translation remains hierarchical.
     void_t0 = time.monotonic()
     void_before = float(cur_proxy)
     void_scorer = IncrementalScorer(
@@ -1215,22 +1139,8 @@ def run_post_coldspot_finalize(
         score_before=float(cur_proxy),
         score_after=float(full_proxy),
     )
-    final_vector = _placement_hierarchy_vector(legal, s_pos)
-    final_subcluster_vector = _placement_subcluster_hierarchy_vector(legal, s_pos)
-    final_parent_vector = _placement_parent_hierarchy_vector(legal, s_pos)
-    final_island_metrics = hierarchy_island_metrics(
-        legal,
-        s_pos,
-        clusters,
-        csofts,
-        sizes[:n],
-        cw,
-        ch,
-    )
-    final_coverage = _hierarchy_coverage(final_vector)
     final_quality = hierarchy_quality_metric_fn(legal, clusters)
     vector_audit_passed, final_contract_violations = _contract_violation_values(legal, s_pos)
-    final_contract_violation_count = len(final_contract_violations)
     audit_passed = _is_hard_valid(legal) and final_quality <= audit_limit and vector_audit_passed
     audit_rollback = False
     audit_t0 = time.perf_counter()
@@ -1256,21 +1166,7 @@ def run_post_coldspot_finalize(
                 s_pos = audit_checkpoint_s.copy()
                 full = np.vstack([legal, s_pos]).astype(np.float32)
                 final_quality = float(audit_checkpoint_quality)
-                final_vector = _placement_hierarchy_vector(legal, s_pos)
-                final_subcluster_vector = _placement_subcluster_hierarchy_vector(legal, s_pos)
-                final_parent_vector = _placement_parent_hierarchy_vector(legal, s_pos)
-                final_island_metrics = hierarchy_island_metrics(
-                    legal,
-                    s_pos,
-                    clusters,
-                    csofts,
-                    sizes[:n],
-                    cw,
-                    ch,
-                )
-                final_coverage = _hierarchy_coverage(final_vector)
                 _, final_contract_violations = _contract_violation_values(legal, s_pos)
-                final_contract_violation_count = len(final_contract_violations)
                 vector_audit_passed = True
                 audit_passed = True
                 audit_rollback = True
@@ -1305,9 +1201,7 @@ def run_post_coldspot_finalize(
         f"proxy {free_before:.7f}->{full_proxy:.7f}"
     )
     tile_t0 = time.monotonic()
-    unused_late_time = max(0.0, float(const.HIER_INTERNAL_FLOORPLAN_BUDGET_S)
-                           + float(const.HIER_VOID_RELOCATION_BUDGET_S)
-                           - internal_elapsed - void_elapsed)
+    unused_late_time = max(0.0, float(const.HIER_VOID_RELOCATION_BUDGET_S) - void_elapsed)
     legal, s_pos, tile_before, tile_after, tile_stats = final_cluster_tile_relief(
         legal, s_pos, benchmark, plc, hierarchy,
         lambda hard, soft: (hierarchy_quality_metric_fn(hard, clusters) <= audit_limit
@@ -1330,16 +1224,30 @@ def run_post_coldspot_finalize(
         consume_final_audit_exact(exact=tile_stats["full_exact_scored"])
     from placer.learning.refinement import final_transformer_relief
 
+    def transformer_allowed(hard, soft):
+        if "edge_stretch" in final_contract_violations and edge_stretch_exceeded(
+            hard, clusters, hierarchy.edges, cw, ch, hierarchy_contract_limits
+        ):
+            return False
+        return hierarchy_quality_metric_fn(hard, clusters) <= audit_limit and _vector_contract(hard, soft)
+
     transformer_t0 = time.monotonic()
     legal, s_pos, transformer_before, full_proxy, transformer_stats = final_transformer_relief(
         legal, s_pos, benchmark, plc, hierarchy,
-        lambda hard, soft: (hierarchy_quality_metric_fn(hard, clusters) <= audit_limit
-                            and _vector_contract(hard, soft)),
-        hard_region=region, soft_region=soft_region,
+        transformer_allowed,
+        hard_region=region, soft_region=soft_region, fallback_seed=selected_seed,
     )
+    restored_seed = transformer_stats["restored_seed"]
+    audit_rollback = audit_rollback or restored_seed
     _record_plateau(
         "final_transformer_refinement", transformer_before, full_proxy,
         transformer_stats["accepts"], time.monotonic() - transformer_t0,
+        restored_seed=restored_seed,
+        rollback_report=(
+            dict(restored=True, reason="selected_seed", proxy_before=transformer_before,
+                 proxy_after=full_proxy, violations=tuple(final_contract_violations))
+            if restored_seed else None
+        ),
         candidates=transformer_stats["candidates"], scored=transformer_stats["scored"],
         hierarchy_rejects=transformer_stats["hierarchy_rejects"],
         full_exact_scored=transformer_stats["full_exact_scored"],
@@ -1353,16 +1261,16 @@ def run_post_coldspot_finalize(
     _log(f"  [hier] transformer: {transformer_stats['accepts']} accepts, "
          f"scored={transformer_stats['scored']}, "
          f"proxy {transformer_before:.7f}->{full_proxy:.7f}")
-    if tile_stats["accepts"] or transformer_stats["accepts"]:
-        final_quality = hierarchy_quality_metric_fn(legal, clusters)
-        final_vector = _placement_hierarchy_vector(legal, s_pos)
-        final_subcluster_vector = _placement_subcluster_hierarchy_vector(legal, s_pos)
-        final_parent_vector = _placement_parent_hierarchy_vector(legal, s_pos)
-        final_island_metrics = hierarchy_island_metrics(legal, s_pos, clusters, csofts, sizes[:n], cw, ch)
-        final_coverage = _hierarchy_coverage(final_vector)
-        vector_audit_passed, final_contract_violations = _contract_violation_values(legal, s_pos)
-        final_contract_violation_count = len(final_contract_violations)
-        audit_passed = _is_hard_valid(legal) and final_quality <= audit_limit and vector_audit_passed
+    # Even a no-gain transformer pass returns the clamped API coordinates.
+    final_quality = hierarchy_quality_metric_fn(legal, clusters)
+    final_vector = _placement_hierarchy_vector(legal, s_pos)
+    final_subcluster_vector = _placement_subcluster_hierarchy_vector(legal, s_pos)
+    final_parent_vector = _placement_parent_hierarchy_vector(legal, s_pos)
+    final_island_metrics = hierarchy_island_metrics(legal, s_pos, clusters, csofts, sizes[:n], cw, ch)
+    final_coverage = _hierarchy_coverage(final_vector)
+    vector_audit_passed, final_violation_values = _contract_violation_values(legal, s_pos)
+    final_contract_violation_count = len(final_violation_values)
+    audit_passed = _is_hard_valid(legal) and final_quality <= audit_limit and vector_audit_passed
     _log(f"  [hier] final cluster tiles: {tile_stats['accepts']} accepts, "
          f"scored={tile_stats['scored']}, proxy={full_proxy:.7f}")
     if not _is_hard_valid(legal):
@@ -1380,7 +1288,6 @@ def run_post_coldspot_finalize(
     legality_margin = _hard_legality_margin(legal, margin_eps)
     coverage_scope = hierarchy_coverage_scope(final_vector)
     provenance = "explicit" if hierarchy_source == "hierarchy_path_tags" else "inferred"
-    vector_audit_passed, final_violation_values = _contract_violation_values(legal, s_pos)
     log_plateau_event(
         "hierarchy_contract_audit",
         benchmark=benchmark_trace_name,

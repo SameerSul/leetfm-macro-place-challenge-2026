@@ -58,11 +58,11 @@ def transaction(monkeypatch):
     monkeypatch.setattr(refinement, "_exact_proxy", exact)
     monkeypatch.setattr(const, "HIER_TRANSFORMER_EXACT_K", 2)
 
-    def run(allowed=lambda h, s: h[0, 0] >= 2):
+    def run(allowed=lambda h, s: h[0, 0] >= 2, fallback_seed=None):
         return refinement.final_transformer_relief(
             positions[:2].astype(np.float64), positions[2:].astype(np.float64),
             benchmark, plc, SimpleNamespace(location_graph=graph), allowed,
-            hard_region=regions[:2], soft_region=regions[2:],
+            hard_region=regions[:2], soft_region=regions[2:], fallback_seed=fallback_seed,
         )
 
     return SimpleNamespace(run=run, plc=plc, positions=positions, scored=scored,
@@ -93,6 +93,16 @@ def test_no_improving_candidate_restores_original_scoring_state(transaction):
     assert not t.synchronized
 
 
+def test_no_winner_returns_the_clamped_floor_that_passed_validation(transaction):
+    t = transaction
+    t.candidates.clear()
+    t.positions[0, 0] = 0.49999
+    hard, soft, before, after, stats = t.run(lambda h, s: h[0, 0] >= 0.5)
+    assert hard[0, 0] == 0.5 and before == after == 9.5
+    assert not stats["accepts"] and not stats["restored_seed"]
+    np.testing.assert_array_equal(np.vstack([hard, soft]), t.plc.positions)
+
+
 def test_exception_after_candidate_scoring_restores_baseline(transaction, monkeypatch):
     t = transaction
     t.candidates[:] = [Candidate(np.array([0]), np.array([[3, 2]]), "relocate", 0)]
@@ -110,3 +120,26 @@ def test_retained_checkpoint_load_preserves_rng_and_freezes_parameters():
     assert torch.equal(state, torch.random.get_rng_state())
     assert not model.training and not any(p.requires_grad for p in model.parameters())
     assert len(digest) == 64 and len(training) == 12
+
+
+def test_failed_repair_restores_only_a_revalidated_seed(transaction):
+    t = transaction
+    t.candidates.clear()
+    seed = t.positions.copy()
+    seed[0, 0] = 1
+    hard, soft, before, after, stats = t.run(lambda h,s: h[0,0] == 1, (seed[:2],seed[2:]))
+    assert before == 8 and after == 9 and stats["restored_seed"] and not stats["accepts"]
+    np.testing.assert_array_equal(np.vstack([hard, soft]), seed)
+    np.testing.assert_array_equal(t.plc.positions, seed)
+    np.testing.assert_array_equal(t.synchronized[-1], seed)
+    with pytest.raises(RuntimeError, match="no legal contract-passing seed"):
+        t.run(lambda h,s: False, (seed[:2],seed[2:]))
+    seed[1,0] -= 1
+    with pytest.raises(RuntimeError, match="no legal contract-passing seed"):
+        t.run(lambda h,s: h[0,0] == 1, (seed[:2],seed[2:]))
+
+
+def test_valid_repair_precedes_fallback(transaction):
+    t = transaction
+    hard, _, _, after, stats = t.run(lambda h,s: h[0,0] == 4, (t.positions[:2],t.positions[2:]))
+    assert after == 6 and hard[0,0] == 4 and not stats["restored_seed"]

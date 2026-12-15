@@ -1,0 +1,14 @@
+{
+  "mcp": {
+    "code-review-graph": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "code-review-graph",
+        "serve",
+        "--repo",
+        "/home/varrahan/development/hardware/leetfm-macro-place-challenge-2026"
+      ]
+    }
+  }
+}

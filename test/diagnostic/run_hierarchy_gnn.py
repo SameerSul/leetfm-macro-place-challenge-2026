@@ -53,7 +53,7 @@ def collect(inputs, out, names, *, final=False):
     from replay_cluster_tiles import contract_for, load
     from macro_place.utils import validate_placement
     from placer.local_search.cluster_tile_rearrange import _leaf_units, _tail_view
-    from placer.local_search.subcluster_relocation import _hard_group_is_legal, _hard_state_is_legal
+    from placer.shared.geometry import _hard_group_is_legal, _hard_state_is_legal
     from placer.scoring.exact import _exact_proxy
     from placer.scoring.incremental import IncrementalScorer
 

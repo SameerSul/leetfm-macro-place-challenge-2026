@@ -10,8 +10,7 @@ import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from placer.local_search.subcluster_relocation import _hard_state_is_legal
-from placer.shared.geometry import hard_api_legal
+from placer.shared.geometry import _hard_state_is_legal, hard_api_legal
 
 
 @pytest.mark.parametrize("second_x, expected", [(100.2, True), (100.19, False)])
@@ -114,3 +113,34 @@ def test_final_audit_keeps_legality_even_when_the_illegal_proxy_is_lower(overlap
     np.testing.assert_array_equal(context["legal"], checkpoint if overlap else hard)
     assert context["full_proxy"] == (2.0 if overlap else 1.0)
     assert context["audit_rollback"] is overlap
+
+
+@pytest.mark.parametrize("hard_legal", [True, False])
+def test_valid_checkpoint_replaces_lower_invalid_score(hard_legal):
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "src/placer/pipeline/segments/floorplan_post_coldspot.py"
+    )
+    function = next(
+        n for n in ast.walk(ast.parse(source.read_bytes()))
+        if isinstance(n, ast.FunctionDef) and n.name == "_update_audit_checkpoint"
+    )
+    # Expose the enclosing checkpoint variables for the isolated transaction.
+    for i, node in enumerate(function.body):
+        if isinstance(node, ast.Nonlocal):
+            function.body[i] = ast.copy_location(ast.Global(node.names), node)
+    context = dict(
+        np=np, clusters={}, audit_limit=1.0, audit_checkpoint_quality=0.5,
+        audit_checkpoint_score=0.1, audit_checkpoint_h=np.array([[0, 0]]),
+        audit_checkpoint_vector_passed=not hard_legal,
+        _is_hard_valid=lambda h: hard_legal or h[0, 0] > 0,
+        hierarchy_quality_metric_fn=lambda *args: 0.5,
+        _vector_contract=lambda *args: True,
+    )
+    exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), context)
+    update = context["_update_audit_checkpoint"]
+    h, s = np.array([[1, 1]]), np.empty((0, 2))
+    assert update(h, s, 0.2)[0]
+    assert context["audit_checkpoint_vector_passed"]
+    assert not update(h + 1, s, 0.3)[0]
+    np.testing.assert_array_equal(context["audit_checkpoint_h"], h)

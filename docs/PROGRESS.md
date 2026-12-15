@@ -1,5 +1,143 @@
 # Iteration Progress Log
 
+> **2026-12-15 · Eight guided sweeps with one frozen spatial transformer**
+>
+> The [full retest](SINGLE_TRANSFORMER_EIGHT_20261215.md) and
+> [per-design scores](single_transformer_eight_20261215.csv) cover 17 IBM
+> and four NG45 designs. Removing sweeps 9–34 moved contact repair and
+> final scoring to sweep 8. The fresh mean fell from 1.127568830 to
+> **1.045772259** (7.25%). Every design improved from its own starting floor.
+> All 42 placements passed independent scoring, legality and active contracts.
+> Only IBM10 exceeded an inactive child limit after refinement.
+>
+> [Separate timing runs](SINGLE_TRANSFORMER_EIGHT_20261215.md#runtime-by-suite)
+> measured **8 min 42 s for IBM** and **1 min 50 s for NG45** from launch
+> through eight sweeps, excluding independent audits. The
+> [timing CSV](single_transformer_eight_timing_20261215.csv) also records
+> the roughly 4% longer UTC spans.
+>
+> On identical starting floors, eight sweeps kept 77.31% of the proxy
+> reduction with 87.12% fewer targets. Mean proxy rose 2.37% against 34
+> sweeps. The production checkpoint and quotas stayed unchanged. The main
+> suite passed 709 tests. Three separate Qt tests passed while logging a
+> pyqtgraph display error.
+
+> **2026-12-15 · Independent post-swap budgets and validated coordinates**
+> Strong soft repair ran on all 21 spatial placements, versus 14 previously.
+> None stopped at a deadline. IBM18 recovered the previous fixed-work floor.
+> IBM17 exposed a no-gain return of an unclamped coordinate. The placer now
+> returns the validated baseline and refreshes the final audit. Both complete
+> runs used the corrected source with unchanged checkpoints and no training.
+>
+> * [Spatial scorecard](SINGLE_TRANSFORMER_SCHEDULED_20261215.md) and
+>   [CSV](single_transformer_scheduled_20261215.csv) — After 34 sweeps the
+>   mean was **1.021153109**, 0.276% below the prior 1.023980204 and 9.46%
+>   below the new starting mean. All 63 snapshots passed active checks.
+>   Five refined placements exceeded inactive child or parent limits, up
+>   from four. The nine designs outside training improved 0.531% against
+>   their prior refined scores. All designs are retests.
+> * [Production round](../ml_data/full_round/20261215_scheduled/results.md)
+>   and [CSV](production_scheduled_20261215.csv) — The default checkpoint
+>   averaged **1.223718759** on IBM and **0.719151331** on NG45. All 21
+>   outputs passed the active checks. IBM11 exceeded an inactive child limit.
+>   IBM13's seed fallback accounts for 92% of the 1.667% IBM regression
+>   versus the earlier production run before the three pass removals.
+> * The verification suite passed 712 tests plus three separately run Qt
+>   tests, which logged a pyqtgraph display error. The zero-second region
+>   test exhausted both reduced quotas while preserving final legality.
+> * The [performance review](SINGLE_TRANSFORMER_SCHEDULED_PERFORMANCE_20261215.md)
+>   ranks the production passes and 34 offline sweeps by measured return.
+
+> **2026-12-15 · Three passes removed and single transformer rerun**
+> The active placer now runs small-leaf assembly once before island freezing.
+> The later consolidation, subcluster relocation and internal floorplanning
+> passes are removed. With frozen spatial seed 0, 34 offline sweeps reduced
+> mean proxy from 1.156402762 to **1.023980204** on 17 IBM and four NG45
+> designs. This is 11.45% below the new starting mean and 0.255% above the
+> previous final mean. All 63 outputs passed active contracts and legality.
+> Four final designs exceeded inactive child or parent limits, down from five.
+> IBM18 reproduced its previous starting coordinates under fixed work.
+> The ordinary runs showed no speedup. The nine designs outside fitting are
+> retests. See the [comparison](SINGLE_TRANSFORMER_STRIPPED_20261215.md)
+> and [per-design CSV](single_transformer_stripped_20261215.csv).
+
+> **2026-12-15 · Full single spatial transformer benchmark**
+> With frozen spatial seed 0 throughout, the mean proxy after 34 additional
+> sweeps reached **1.100890274** on 17 IBM designs and **0.683439029**
+> on four NG45 designs. All 21 improved and all 63 saved placements passed
+> independent scoring, overlap and hierarchy checks. The combined mean
+> decreased 10.51%. The nine designs outside fitting improved 7.46% and
+> IBM excluding the IBM13 and IBM17 seed rollbacks improved 8.78%.
+> This offline result includes 12 training retests and measures added search.
+> See the [scorecard](SINGLE_TRANSFORMER_20261215.md) and
+> [per-design CSV](single_transformer_20261215.csv).
+
+> **2026-12-15 · Refinement efficiency and seed recovery**
+> All 17 final IBM placements passed independent scoring, legality and
+> hierarchy checks at mean **1.203577991** versus 1.203656937 previously.
+> Only IBM10 changed. Scheduling under load affects the result. Adjacent
+> transfer now measures fresh gain and records phase work. Failed repairs
+> can restore a revalidated seed. Early edge-stretch rejection matched all
+> 17 reference replays. On five reused validation floors, offline single
+> spatial ranking improved mean proxy by **8.86%** versus 8.62% for
+> consensus. Adaptive expansion cut trials by 25.35% but reduced the gain
+> to 8.54%. Neither trained decoder beat its control. Keep the production
+> checkpoint, both late quotas and original hierarchy limits. The 10%
+> target remains open. See the [experiment](HIERARCHY_EXPERIMENTS.md#refinement-work-and-seed-recovery)
+> and [per-design results](../ml_data/hierarchy_efficiency/20261215/results.md).
+
+> **2026-12-15 · Frozen refinement evaluation**
+> Five new synthetic netlists, disjoint from the 12 fitting and five
+> selection designs, improved 7.21% with consensus and 7.26% with zero
+> logits. Consensus won two pairs. All 25 placements passed scalar,
+> legality, contract and synthetic truth checks. One baseline required
+> restoring four fixed centers before either arm. Excluding it preserves
+> the conclusion. The search gain transferred, with no demonstrated gain
+> from learned ordering. Production remains unchanged. See the
+> [independent evaluation](HIERARCHY_EXPERIMENTS.md#independent-refinement-evaluation).
+
+> **2026-12-15 · Offline routing and exchange continuation**
+> Ten extra sweeps reduced mean proxy on the five reused IBM floors from
+> 1.1347070 to **1.1223435**. Total gain reached 8.85%, up 1.00 percentage
+> point. All ten intermediate and final outputs passed original hierarchy,
+> legality and scalar audits. The requested additional 5–10 points remain
+> unmet. Production stays unchanged. See the [paired experiment](HIERARCHY_EXPERIMENTS.md#routing-and-exchange-refinement).
+
+> **2026-12-14 · Offline soft-margin refinement**
+> Five reused IBM production floors improve from 1.2313730183 to
+> **1.1347070396** after 24 consensus-guided sweeps. The 7.85% mean gain
+> falls short of 10%. IBM10 improves 10.73%. All 20 experimental outputs
+> pass independent scalar, legality and original hierarchy checks. The
+> matched 16-sweep gains are 5.32% fenced and 7.30% guided. The larger work
+> budget is offline only. See the [margin experiment](HIERARCHY_EXPERIMENTS.md#soft-margin-transformer-refinement).
+
+> **2026-12-14 · GPU consensus placement integration**
+> The three-model average improved the 17-design paired IBM mean from
+> 1.2035622003 to **1.2034869747**. Six designs improved, five matched and
+> six regressed. All 34 outputs passed scalar, legality and hierarchy checks.
+> Fresh IBM10 and IBM01 placements matched the replay exactly. Running both
+> designs concurrently reduced wall time from 170.21 s to 130.59 s in one
+> comparison. Single-design final ranking took longer on both designs. Keep
+> production unchanged. See the [integration record](HIERARCHY_EXPERIMENTS.md#consensus-placement-integration).
+
+> **2026-12-14 · Offline GPU consensus**
+> The equal average of spatial seeds 0 and 1 and hierarchy control 0 achieved
+> **1.2286442293** on five reused IBM floors, compared with 1.2286566348 for
+> the two spatial models and 1.2288026199 for the production ranker. Both
+> candidate-dependent blends lost to the three-model average. All 60 outputs
+> passed scalar, legality and hierarchy checks under the original quota.
+> The production pipeline remains unchanged. See the
+> [consensus experiment](HIERARCHY_EXPERIMENTS.md#gpu-consensus).
+
+> **2026-12-14 · Offline spatial transformer**
+> Both scratch seeds beat production (1.2288026199) and matched fresh controls
+> (1.2288485529 / 1.2288413147) on five reused IBM snapshots at 16 admitted
+> candidates each. Spatial means were **1.2286776350 / 1.2287066344**.
+> All 35 scalar, legality and contract checks and 46 focused tests passed.
+> Seed 0 is selected offline. Masking unconnected neighbors helped one seed
+> and hurt the other. Production placement and checkpoint remain unchanged.
+> See the [trial record](HIERARCHY_EXPERIMENTS.md#scratch-trial-results-2026-12-14).
+
 > **Status (2026-12-11 — production transformer integration; full IBM round verified):**
 > The user authorized connecting the retained schema-1 binary transformer ranker
 > after final cluster-tile cleanup. Shared encoder/proposal code now lives under

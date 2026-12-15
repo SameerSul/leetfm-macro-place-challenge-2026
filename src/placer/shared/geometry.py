@@ -34,3 +34,45 @@ def separation_matrices(sizes: np.ndarray):
     sep_x_mat = (sizes[:, 0:1] + sizes[:, 0:1].T) / 2  # [n, n]
     sep_y_mat = (sizes[:, 1:2] + sizes[:, 1:2].T) / 2
     return sep_x_mat, sep_y_mat
+
+
+def _hard_group_is_legal(
+    hard_pos: np.ndarray,
+    members: np.ndarray,
+    targets: np.ndarray,
+    hw: np.ndarray,
+    hh: np.ndarray,
+    *,
+    tolerance: float = 1.0e-9,
+) -> bool:
+    """Check a group against hard macros outside the group."""
+    outside = np.ones(hard_pos.shape[0], dtype=bool)
+    outside[members] = False
+    if not bool(np.any(outside)):
+        return True
+    other = hard_pos[outside]
+    other_hw = hw[outside]
+    other_hh = hh[outside]
+    dx = np.abs(targets[:, None, 0] - other[None, :, 0])
+    dy = np.abs(targets[:, None, 1] - other[None, :, 1])
+    separate = (dx + tolerance >= hw[members, None] + other_hw[None, :]) | (
+        dy + tolerance >= hh[members, None] + other_hh[None, :]
+    )
+    return bool(np.all(separate))
+
+
+def _hard_state_is_legal(
+    hard_pos: np.ndarray,
+    hw: np.ndarray,
+    hh: np.ndarray,
+    *,
+    tolerance: float = 1.0e-9,
+) -> bool:
+    """Check hard-hard legality for a complete candidate state."""
+    dx = np.abs(hard_pos[:, None, 0] - hard_pos[None, :, 0])
+    dy = np.abs(hard_pos[:, None, 1] - hard_pos[None, :, 1])
+    separate = (dx + tolerance >= hw[:, None] + hw[None, :]) | (
+        dy + tolerance >= hh[:, None] + hh[None, :]
+    )
+    np.fill_diagonal(separate, True)
+    return bool(np.all(separate))

@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 import numpy as np
 
 from placer.local_search.fields import weighted_congestion_field
-from placer.local_search.subcluster_relocation import _hard_group_is_legal
+from placer.shared.geometry import _hard_group_is_legal
 from placer.scoring.wirelength import _build_wl_cache
 
 

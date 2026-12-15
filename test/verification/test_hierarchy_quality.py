@@ -477,3 +477,21 @@ def test_component_margins_are_positive_headroom_and_negative_violations():
 
     assert np.isclose(margins["cluster_compactness"], 0.02)
     assert np.isclose(margins["bridge_soft_distance"], -0.01)
+
+
+def test_stretch_prefilter_matches_full_contract_at_tolerance():
+    from placer.local_search.hierarchy_quality import (
+        edge_stretch_exceeded, hierarchy_vector_contract,
+    )
+
+    clusters = {0: [0, 1, 10], 1: [2, 3], 2: []}
+    edges = [(0, 1, 3.0), (0, 2, 1.0), (1, 0, 0.0)]
+    hard = np.array([[1.0, 2.0], [2.4, 0.1], [5.1, 8.0], [7.2, 8.0]], np.float32)
+    vector = hierarchy_quality_vector(hard, np.empty((0, 2)), clusters, {}, {}, edges, 10, 10)
+    limits = dict.fromkeys(vector, 0.0)
+    for delta in (-1e-6, 0, 0.9e-12, 1.1e-12, 0.1):
+        limits["edge_stretch"] = vector["edge_stretch"] - delta
+        _, failures = hierarchy_vector_contract(vector, limits)
+        assert edge_stretch_exceeded(hard, clusters, edges, 10, 10, limits) == (
+            "edge_stretch" in failures
+        )

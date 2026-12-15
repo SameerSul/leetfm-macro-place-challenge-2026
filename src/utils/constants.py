@@ -28,6 +28,14 @@ HIER_TRANSFORMER_HOP_BUCKETS = 20
 HIER_TRANSFORMER_PAIR_LIMIT = 2_000_000
 HIER_TRANSFORMER_CHECKPOINT = "ml_data/hierarchy_training_update/20261126/experiment/binary_control/models.pt"
 HIER_TRANSFORMER_EXACT_K = 16
+# Offline spatial attention, per moved macro and endpoint.
+HIER_SPATIAL_NEIGHBORS = 16
+HIER_SPATIAL_FREQUENCIES = (1, 4, 16)
+# Offline margin refinement visits each radius once, in routing cells.
+HIER_MARGIN_RADII = (2, 0.5, 4, 0.25, 1.5, 0.125, 3, 0.0625)
+HIER_MARGIN_WEIGHT = 1e-5
+HIER_MARGIN_LOGIT_PENALTY = 0.1
+HIER_MARGIN_PATCH_LIMIT = 15
 HIER_RL_ACTIONS = 16
 HIER_RL_STEPS = 4
 HIER_RL_EPISODES = 20
@@ -200,9 +208,6 @@ HIER_SOFT_ONLY_STABILITY_EDGE_RATIO = 0.75
 HIER_SOFT_ONLY_MAX_CUT_RATIO = 0.35
 HIER_SOFT_ONLY_MAX_SIZE = 16
 
-# Weak inferred parent models have produced no retained IBM moves. Skip their
-# whole-child search while retaining explicit and strong inferred models.
-HIER_INFERRED_CHILD_SEARCH_MIN_CONFIDENCE = 0.65
 # Congestion-heavy proposal ranking. Exact proxy remains the accept gate.
 HIER_PROPOSAL_CONGESTION_WEIGHT = 2.5
 HIER_PROPOSAL_DENSITY_WEIGHT = 1.0
@@ -214,41 +219,23 @@ HIER_PROPOSAL_OUTSIDE_RELIEF_MARGIN = 0.08
 # Minimum exact-proxy gain required to accept hard propose-all relocation.
 HIER_RELOC_PROPOSE_MIN_GAIN = 0.0005
 
-# Assembly pass for ordinary small leaf clusters, which are not served by the
-# retained-parent child operator. It jointly compacts 2-8 hard macros, pulls
+# Seed assembly for small leaf clusters jointly compacts 2-8 hard macros, pulls
 # their directly owned soft macros inward, and may shift the group slightly
 # toward structurally adjacent leaves. Every retained state must improve both
 # hierarchy composite and exact proxy while passing the complete contract.
-HIER_SMALL_CLUSTER_CONSOLIDATION_BUDGET_S = 4.0
-HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_SCORED = 64
-HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_HARD = 2
-HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_HARD = 8
-HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_SOFT = 16
-HIER_SMALL_CLUSTER_CONSOLIDATION_TOP = 8
-HIER_SMALL_CLUSTER_CONSOLIDATION_SLOT_TOP = 10
-HIER_SMALL_CLUSTER_CONSOLIDATION_SCALES = (0.92, 0.84)
-HIER_SMALL_CLUSTER_CONSOLIDATION_SHIFT_FRACTIONS = (0.0, 0.25)
-HIER_SMALL_CLUSTER_CONSOLIDATION_SOFT_SCALES = (0.75, 0.50)
-HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_STRUCTURAL_GAIN = 0.000001
-HIER_SMALL_CLUSTER_CONSOLIDATION_MIN_PROXY_GAIN = 0.00001
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_BUDGET_S = 4.0
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MAX_SCORED = 64
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MIN_HARD = 2
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MAX_HARD = 8
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MAX_SOFT = 16
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_TOP = 8
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_SLOT_TOP = 10
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_SCALES = (0.92, 0.84)
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_SHIFT_FRACTIONS = (0.0, 0.25)
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_SOFT_SCALES = (0.75, 0.50)
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MIN_STRUCTURAL_GAIN = 0.000001
+HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MIN_PROXY_GAIN = 0.00001
 
-# Topology-aware internal leaf floorplanning. The pass preserves the existing
-# hierarchy partition while using the original nets to place internal neighbors,
-# external-facing boundary macros, demand-scaled routing whitespace, and owned
-# soft affinity barycentres inside immutable colour-island boxes after the main
-# congestion-search trajectory has completed.
-HIER_INTERNAL_FLOORPLAN_BUDGET_S = 6.0
-HIER_INTERNAL_FLOORPLAN_MAX_SCORED = 96
-HIER_INTERNAL_FLOORPLAN_MIN_HARD = 2
-HIER_INTERNAL_FLOORPLAN_MAX_HARD = 16
-HIER_INTERNAL_FLOORPLAN_MAX_SOFT = 32
-HIER_INTERNAL_FLOORPLAN_TOP = 8
-HIER_INTERNAL_FLOORPLAN_MAX_FANOUT = 32
-HIER_INTERNAL_FLOORPLAN_UTILIZATIONS = (0.65, 0.55, 0.45)
-HIER_INTERNAL_FLOORPLAN_TRANSFORMS = ("identity", "swap", "flip_x", "flip_y")
-HIER_INTERNAL_FLOORPLAN_BOUNDARY_RATIO = 0.35
-HIER_INTERNAL_FLOORPLAN_CHANNEL_FRAC = 0.04
-HIER_INTERNAL_FLOORPLAN_MIN_PROXY_GAIN = 0.00001
 # Final whole-leaf relocation into capacity-safe gaps bounded by large hard
 # macros. The graph centroid chooses the external-facing position inside each
 # gap; full hierarchy/island and exact-proxy gates remain authoritative.
@@ -279,11 +266,6 @@ HIER_VOID_RELOCATION_ROUTING_MAX_COHORT = 8
 HIER_VOID_RELOCATION_ROUTING_TOP_COHORTS = 12
 HIER_VOID_RELOCATION_ROUTING_TOP_SINGLETONS = 16
 
-# One retained parent layer above the active leaf partition. The child operator
-# rigidly translates one complete leaf (including owned softs) inside its parent
-# footprint and exact-scores only contract-passing, hard-legal final states.
-HIER_SUBCLUSTER_RELOCATION_BUDGET_S = 4.0
-HIER_SUBCLUSTER_RELOCATION_MIN_SPARE_S = 12.0
 # Each eligible production cluster receives at most one strict graph bisection.
 HIER_SUBCLUSTER_MIN_PARENT_HARD = 12
 HIER_SUBCLUSTER_MIN_CHILD_HARD = 4
@@ -299,33 +281,10 @@ HIER_SUBCLUSTER_SPATIAL_NEIGHBORS = 8
 HIER_SUBCLUSTER_SPATIAL_MAX_SOFT_DEGREE = 24
 HIER_SUBCLUSTER_SPATIAL_MIN_COMPACTNESS_GAIN = 0.10
 HIER_SUBCLUSTER_SPATIAL_MIN_CONFIDENCE = 0.54
-HIER_SUBCLUSTER_RELOCATION_TOP_CHILDREN = 4
-HIER_SUBCLUSTER_RELOCATION_TOP_SWAPS = 4
-HIER_SUBCLUSTER_RELOCATION_MAX_HARD = 64
-HIER_SUBCLUSTER_RELOCATION_MAX_SOFT = 32
-# Fallback target compaction before affected-only legalization. Rigid motion is
-# always tried first.
-HIER_SUBCLUSTER_RELOCATION_COMPACT_SCALE = 0.90
-HIER_SUBCLUSTER_RELOCATION_COLD_PCT = 35.0
-HIER_SUBCLUSTER_RELOCATION_MAX_COMPONENTS = 4
-HIER_SUBCLUSTER_RELOCATION_MIN_COMPONENT_CELLS = 4
-HIER_SUBCLUSTER_RELOCATION_ANCHORS = 2
-HIER_SUBCLUSTER_RELOCATION_SHIFT_FRACTIONS = (0.5, 1.0)
-HIER_SUBCLUSTER_RELOCATION_MIN_FIELD_DROP = 0.02
-# A retained child move activates the multilevel contract for every later pass,
-# so require more headroom than an ordinary leaf-local plateau move.  The
-# 0.00005 plateau threshold accepted a 0.000068 ibm08 move whose tighter later
-# contract cost 0.0053 at finalization; 0.0001 rejects that trajectory while
-# retaining the independently beneficial NG45 move.
-HIER_SUBCLUSTER_RELOCATION_MIN_GAIN = 0.0001
-
-HIER_SUBCLUSTER_GRAPH_PRIORITY_WEIGHT = 0.20
-
 # Final-only exact scoring for compound moves of related soft macros. Candidate
 # members preserve their relative layout and must remain inside their individual
 # hierarchy regions; the rich-vector contract is checked before exact scoring.
 HIER_COMPOUND_SOFT_BUDGET_S = 4.0
-HIER_COMPOUND_SOFT_MIN_SPARE_S = 5.0
 HIER_COMPOUND_SOFT_TOP_GROUPS = 4
 HIER_COMPOUND_SOFT_GROUP_SIZE = 6
 HIER_COMPOUND_SOFT_COLD_PCT = 35.0
@@ -343,9 +302,6 @@ HIER_COMPOUND_SOFT_MIN_GAIN = 0.00005
 # for soft/coldspot cleanup and allow strong-soft repair to run even when
 # plateau telemetry is ambiguous.
 HIER_COMPONENT_CONG_DOMINANCE = 0.10
-# Minimum seconds preserved for strong soft repair and coldspot cleanup when
-# congestion still dominates.
-HIER_COMPONENT_RESERVED_CLEANUP_S = 12.0
 # Accept-rate threshold below which a pass is considered plateaued.
 HIER_PLATEAU_ACCEPT_RATE = 0.002
 # Proxy-gain threshold below which a pass is considered low-yield.
@@ -353,18 +309,14 @@ HIER_PLATEAU_PROXY_GAIN = 0.00005
 # When local hard/swap operators plateau, spend a small bonus on soft-only repair.
 HIER_PLATEAU_SOFT_REPAIR_BONUS_BUDGET_S = 4.0
 HIER_PLATEAU_SOFT_REPAIR_BONUS_ROUNDS = 1
-HIER_PLATEAU_SOFT_REPAIR_BONUS_MIN_SPARE_S = 6.0
 # Adds a short alternate soft-relocation proposal class after plateaued swaps.
 HIER_PLATEAU_ESCAPE_BUDGET_S = 4.0
-HIER_PLATEAU_ESCAPE_MIN_SPARE_S = 5.0
 HIER_PLATEAU_ESCAPE_SOFT_TOP_K = 384
 HIER_PLATEAU_ESCAPE_SOFT_TARGETS = 10
 HIER_PLATEAU_ESCAPE_MIN_GAIN = 0.00005
 
-# Stronger exact-gated late soft repair. This spends spare budget on soft
-# macros, which can relieve congestion without reopening hard legality.
+# Strong soft repair has a separate time guard and shares its exact quota across lanes.
 HIER_STRONG_SOFT_REPAIR_BUDGET_S = 12.0
-HIER_STRONG_SOFT_REPAIR_MIN_SPARE_S = 2.0
 HIER_STRONG_SOFT_REPAIR_ROUNDS = 2
 HIER_STRONG_SOFT_REPAIR_TOP_K = 512
 HIER_STRONG_SOFT_REPAIR_TARGETS = 12
@@ -389,7 +341,6 @@ HIER_MEDIUM_SOFT_NETS_PER_MACRO_MIN = 12.0
 HIER_MEDIUM_SOFT_NETS_PER_MACRO_MAX = 24.0
 HIER_MEDIUM_SOFT_TRIGGER_GAIN = 0.004
 HIER_MEDIUM_SOFT_BUDGET_S = 6.0
-HIER_MEDIUM_SOFT_MIN_SPARE_S = 2.0
 HIER_MEDIUM_SOFT_ROUNDS = 2
 HIER_MEDIUM_SOFT_TOP_K = 768
 HIER_MEDIUM_SOFT_TARGETS = 14
@@ -433,7 +384,7 @@ REGION_BIAS = 1.0
 HIER_REGION_ESCAPE_MIN = 0.002
 # Number of region-relief rounds before final legalization.
 HIER_REGION_ROUNDS = 2
-# Wall-clock budget for region relief and its nested passes.
+# Wall-clock budget for region relief through regional swaps.
 HIER_REGION_BUDGET_S = 40.0
 # Bridge-soft classification instead of assigning every soft to one owner.
 # Relative affinity threshold for classifying soft macros as bridge softs.
@@ -713,19 +664,10 @@ PROFILE_EXACT = False
 HIER_PASS_BUDGETS = {
     "region_hard_relocation": {"exact": 2600, "candidates": 0},
     "region_soft_relocation": {"exact": 24000, "candidates": 0},
-    "small_cluster_consolidation": {
-        "exact": HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_SCORED,
-        "candidates": 0,
-    },
     "small_cluster_seed_assembly": {
-        "exact": HIER_SMALL_CLUSTER_CONSOLIDATION_MAX_SCORED,
+        "exact": HIER_SMALL_CLUSTER_SEED_ASSEMBLY_MAX_SCORED,
         "candidates": 0,
     },
-    "internal_cluster_floorplan": {
-        "exact": HIER_INTERNAL_FLOORPLAN_MAX_SCORED,
-        "candidates": 0,
-    },
-    "subcluster_relocation": {"exact": 24, "candidates": 0},
     "interleaved_soft_repair": {"exact": 4096, "candidates": 0},
     "region_swaps": {"exact": 72000, "candidates": 0},
     "region_swap_graph_fallback": {"exact": 100, "candidates": 0},

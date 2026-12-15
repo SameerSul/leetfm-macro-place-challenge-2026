@@ -367,6 +367,41 @@ def _neighbor_impurity(
     return _neighbor_impurity_reference(hard, clustered, labels, own_sizes)
 
 
+def _cluster_centroids(hard, clusters):
+    valid: dict[int, np.ndarray] = {}
+    centroids: dict[int, np.ndarray] = {}
+    for cid_raw, members_raw in clusters.items():
+        cid = int(cid_raw)
+        members = np.asarray(members_raw, dtype=np.int64)
+        members = members[(members >= 0) & (members < hard.shape[0])]
+        if members.size == 0:
+            continue
+        valid[cid] = members
+        center = np.mean(hard[members], axis=0)
+        centroids[cid] = center
+    return valid, centroids
+
+
+def _edge_stretch(centroids, edges, diag):
+    edge_total = 0.0
+    edge_weight = 0.0
+    for edge in edges or ():
+        src, dst, weight = _edge_values(edge)
+        if src not in centroids or dst not in centroids or weight <= 0.0:
+            continue
+        edge_total += weight * float(np.linalg.norm(centroids[src] - centroids[dst])) / diag
+        edge_weight += weight
+    return edge_total / edge_weight if edge_weight > 0.0 else 0.0
+
+
+def edge_stretch_exceeded(hard, clusters, edges, cw, ch, limits):
+    """Reject only a proven leaf stretch violation before computing the full contract."""
+    _, centers = _cluster_centroids(np.asarray(hard, dtype=np.float64), clusters)
+    stretch = _edge_stretch(centers, edges, max(float(np.hypot(cw, ch)), 1.0e-12))
+    _, violations = hierarchy_vector_contract({"edge_stretch": stretch}, limits)
+    return "edge_stretch" in violations
+
+
 def hierarchy_quality_vector(
     hard_xy: np.ndarray,
     soft_xy: np.ndarray,
@@ -387,22 +422,14 @@ def hierarchy_quality_vector(
     hard = np.asarray(hard_xy, dtype=np.float64)
     soft = np.asarray(soft_xy, dtype=np.float64)
     diag = max(float(np.hypot(canvas_width, canvas_height)), 1.0e-12)
-    valid: dict[int, np.ndarray] = {}
-    centroids: dict[int, np.ndarray] = {}
+    valid, centroids = _cluster_centroids(hard, clusters)
     spreads: list[float] = []
     labels = np.full(hard.shape[0], -1, dtype=np.int64)
     own_sizes = np.zeros(hard.shape[0], dtype=np.int64)
-    for cid_raw, members_raw in clusters.items():
-        cid = int(cid_raw)
-        members = np.asarray(members_raw, dtype=np.int64)
-        members = members[(members >= 0) & (members < hard.shape[0])]
-        if members.size == 0:
-            continue
-        valid[cid] = members
+    for cid, members in valid.items():
         labels[members] = cid
         own_sizes[members] = members.size
-        center = np.mean(hard[members], axis=0)
-        centroids[cid] = center
+        center = centroids[cid]
         spreads.append(float(np.mean(np.linalg.norm(hard[members] - center, axis=1))) / diag)
 
     compactness = float(np.mean(spreads)) if spreads else 0.0
@@ -411,15 +438,7 @@ def hierarchy_quality_vector(
     clustered = np.flatnonzero(labels >= 0)
     neighbor_impurity = _neighbor_impurity(hard, clustered, labels, own_sizes)
 
-    edge_total = 0.0
-    edge_weight = 0.0
-    for edge in edges or ():
-        src, dst, weight = _edge_values(edge)
-        if src not in centroids or dst not in centroids or weight <= 0.0:
-            continue
-        edge_total += weight * float(np.linalg.norm(centroids[src] - centroids[dst])) / diag
-        edge_weight += weight
-    edge_stretch = edge_total / edge_weight if edge_weight > 0.0 else 0.0
+    edge_stretch = _edge_stretch(centroids, edges, diag)
 
     owned_terms: list[float] = []
     owned_soft_indices: list[int] = []

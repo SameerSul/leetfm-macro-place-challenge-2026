@@ -3,10 +3,24 @@
 The production pipeline now includes the retained graph transformer as a final
 exact-gated refinement pass. It ranks complete-unit moves, tests at most 16
 admitted candidates, and retains only the best legal hierarchy-preserving proxy
-gain. It uses one checkpoint for every design; that checkpoint was trained on
-12 IBM designs, so full-suite scores are retests. The
-[fresh full IBM round](ml_data/full_round/20261211/results.md) passes all 17 final
-scalar/legality/contract checks at mean proxy **1.2035622003**.
+gain. One checkpoint trained on 12 IBM designs serves every design. These
+benchmarks are retests.
+
+The [2026-12-15 production run](ml_data/full_round/20261215_scheduled/results.md)
+averaged **1.223718759** on 17 IBM designs and **0.719151331** on four NG45
+designs. All 21 passed independent scoring, legality and active hierarchy
+checks. Lower proxy is better. The [per-design scores](docs/production_scheduled_20261215.csv)
+include the IBM13 seed fallback.
+
+The separate [single spatial transformer benchmark](docs/SINGLE_TRANSFORMER_EIGHT_20261215.md)
+used a frozen spatial checkpoint and eight offline sweeps. It averaged
+**1.127984154** on IBM and **0.696371705** on NG45, with a combined mean of
+**1.045772259**. The nine designs outside training averaged **0.950484859**.
+[Separate timing runs](docs/SINGLE_TRANSFORMER_EIGHT_20261215.md#runtime-by-suite)
+took **8 min 42 s for IBM** and **1 min 50 s for NG45** including placement
+and eight sweeps.
+On identical inputs, eight sweeps tested 87.12% fewer targets and finished
+2.37% higher in proxy than the [previous 34 sweeps](docs/SINGLE_TRANSFORMER_SCHEDULED_20261215.md).
 
 Macro placement is one of the hardest combinatorial problems in chip design.
 A modern SoC netlist contains hundreds of hard macros (SRAMs, analog blocks,
@@ -372,21 +386,19 @@ flowchart TD
     F --> F0[Small-leaf assembly]
     F0 --> F2[Freeze confidence-calibrated<br/>colour islands]
     F2 --> G[Region-locked relocation + soft cleanup<br/>hard containment prefilter before exact scoring]
-    G --> G1[Small-leaf consolidation replay]
-    G1 --> G2[Parent-bounded child relocation<br/>and sibling slot swaps]
-    G2 --> H[Exact-gated cluster decompression]
+    G --> H[Exact-gated cluster decompression]
     H --> H1[Adjacent-cluster swaps and relocation<br/>transactional ownership transfer + same-leaf repair]
     H1 --> I[Region-bounded hard/soft swaps<br/>two stable exact prefixes]
     I --> I2[Explicit high-confidence soft-bundle relocation<br/>final-state exact acceptance]
     I2 --> J[Coldspot tightening<br/>congestion-driven local relief]
-    J --> K[Topology-aware leaf survivor floorplanning:<br/>internal adjacency, boundary ports,<br/>owned-soft barycentres]
-    K --> V[Whole-leaf void relocation<br/>and boundary expansion]
+    J --> V[Whole-leaf void relocation<br/>and boundary expansion]
     V --> L{Final legality,<br/>bounds, and<br/>hierarchy audit}
     L -->|pass| Q[Bounded free-soft density relief]
     L -->|drift| N[Roll back to best<br/>audit-passing checkpoint]
     N --> Q
     Q --> R[Joint cluster-tile rearrangement<br/>fresh float32 exact + complete hierarchy gate]
-    R --> M[Macro center coordinates]
+    R --> T[Single transformer refinement with exact scoring]
+    T --> M[Macro center coordinates]
 
     classDef seed fill:#e3f2fd,stroke:#1976d2,color:#0d47a1
     classDef cand fill:#bbdefb,stroke:#1565c0,color:#0d47a1
@@ -394,7 +406,7 @@ flowchart TD
     classDef audit fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
     class A,B,C,D,P,E,F0 seed
     class S0,S1,S2,S3,S4,S5,S7 cand
-    class F,G,G1,G2,H,H1,I,I2,J,K,V,Q,R search
+    class F,G,H,H1,I,I2,J,V,Q,R,T search
     class L,M,N audit
 ```
 
@@ -444,8 +456,6 @@ benchmark -> infer hierarchy (hard clusters, owned/bridge soft roles)
              per-colour hard/owned-soft island boxes and leaf-specific limits
           -> region-locked relocation + soft cleanup; reject hard candidates
              above the selected seed's containment limit before exact scoring
-          -> small-leaf consolidation replay
-          -> parent-bounded child relocation and sibling slot swaps
           -> exact-gated cluster decompression
           -> derive live frontier, cut, capacity, heat, routing-attribution,
              and boundary-pressure state from the persistent hierarchy-ID graph
@@ -458,10 +468,6 @@ benchmark -> infer hierarchy (hard clusters, owned/bridge soft roles)
           -> hierarchy-bounded explicit high-confidence soft-bundle relocation;
              exact-score only after the complete group move is formed
           -> coldspot tightening (congestion-driven local relief)
-          -> topology-aware internal leaf survivor floorplanning: keep connected
-             hard macros adjacent, put external-demand macros on facing boundary
-             ports with routing-channel insets, and move owned softs toward
-             hard-affinity barycentres inside the frozen islands
           -> exact-gated void relocation and boundary expansion
           -> final legality, bounds, hard-cluster audit, and per-component
              hierarchy-vector plus per-colour island audit using graph-derived
@@ -469,6 +475,7 @@ benchmark -> infer hierarchy (hard clusters, owned/bridge soft roles)
           -> bounded free-soft density relief, freezing every hierarchy role
           -> bounded joint cluster-tile rearrangement inside one leaf/child;
              fresh float32 exact gain and complete hierarchy/legality gates
+          -> single transformer refinement with up to 16 exact scores
           -> macro center coordinates
 ```
 
