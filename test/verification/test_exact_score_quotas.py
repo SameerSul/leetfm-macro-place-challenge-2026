@@ -190,6 +190,23 @@ def test_region_swaps_share_one_exact_score_quota_across_move_types(monkeypatch)
     assert scorer.scored == 2
 
 
+def test_only_final_soft_leg_can_be_skipped_on_island_failure():
+    hard = np.array([[50., 50.]])
+    soft = np.array([[25., 75.], [75., 25.]])
+    scorer = _SwapScorer([[0., 0.2], [0.5, 1.]])
+    checks = []
+    _, _, _, _, stats = _region_bounded_swap_relief(
+        hard, soft, np.full_like(hard, 10.), np.full(1, 5.), np.full(1, 5.),
+        np.full(2, 2.), np.full(2, 2.), 100., 100., np.ones(1, bool), np.ones(2, bool),
+        SimpleNamespace(grid_rows=2, grid_cols=2), scorer, 1., None, None,
+        rounds=2, enable_hh=False, enable_hs=False,
+        final_soft_allowed=lambda xy: checks.append(scorer.scored) or False,
+    )
+    assert checks == [scorer.scored] and scorer.scored > 0
+    assert stats["ss_island_skips"] == 1
+    assert stats["ss_exact_scores"] == scorer.scored
+
+
 def test_region_swap_exact_prefixes_preserve_stable_candidate_order():
     candidates = [(index, bool(index % 2)) for index in range(11)]
 

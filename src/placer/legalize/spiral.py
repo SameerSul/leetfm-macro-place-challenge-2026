@@ -52,11 +52,15 @@ if HAS_NUMBA:
             ring_x = best_x
             ring_y = best_y
             for ddx in range(-radius, radius + 1):
-                for ddy in range(-radius, radius + 1):
-                    if abs(ddx) != radius and abs(ddy) != radius:
-                        continue
-                    cand_x = min(max(px + ddx * step, hw_idx), cw - hw_idx)
+                stride = 1 if abs(ddx) == radius else 2 * radius
+                cand_x = min(max(px + ddx * step, hw_idx), cw - hw_idx)
+                for ddy in range(-radius, radius + 1, stride):
                     cand_y = min(max(py + ddy * step, hh_idx), ch - hh_idx)
+                    diff_x = cand_x - px
+                    diff_y = cand_y - py
+                    d2 = diff_x * diff_x + diff_y * diff_y
+                    if d2 >= best_d2:
+                        continue
                     conflict = False
                     for other in range(placed.shape[0]):
                         if not placed[other]:
@@ -69,12 +73,7 @@ if HAS_NUMBA:
                         ):
                             conflict = True
                             break
-                    if conflict:
-                        continue
-                    diff_x = cand_x - pos[idx, 0]
-                    diff_y = cand_y - pos[idx, 1]
-                    d2 = diff_x * diff_x + diff_y * diff_y
-                    if d2 < best_d2:
+                    if not conflict:
                         best_d2 = d2
                         ring_x = cand_x
                         ring_y = cand_y
@@ -145,7 +144,7 @@ def _will_legalize(
     deadline: optional time.monotonic() cutoff; remaining macros keep pos[].
     """
     if order is None:
-        order = sorted(range(n), key=lambda i: -(sizes[i, 0] * sizes[i, 1]))
+        order = np.argsort(-(sizes[:n, 0] * sizes[:n, 1]), kind="stable").tolist()
     # Fixed obstacles must be visible even when they occur later in the order.
     placed = ~np.asarray(movable[:n], dtype=bool)
     legal = pos.copy()

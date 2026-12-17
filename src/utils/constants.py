@@ -5,6 +5,12 @@ CUDA_DEVICE = "cuda:0"
 REQUIRE_CUDA = False
 ALLOW_NUMBA_FALLBACK = False
 DREAMPLACE_GPU = False
+# Amortize the GPU round trip across targets sharing a committed floor.
+CUDA_TRIAL_MIN_TARGETS = 12
+CUDA_TRIAL_MIN_CELLS = 24_000
+# Batched CPU trials won through 2,255 cells in paired margin sweeps.
+CUDA_SWEEP_MIN_GRID_CELLS = 2304
+CUDA_TRIAL_REPLAY_TARGETS = 38
 HIER_DIAGNOSTIC_NO_DEADLINES = False
 HIER_VISUALIZER_USE_CACHE = False
 RELOC_PROPOSE_LOG = False
@@ -36,6 +42,8 @@ HIER_MARGIN_RADII = (2, 0.5, 4, 0.25, 1.5, 0.125, 3, 0.0625)
 HIER_MARGIN_WEIGHT = 1e-5
 HIER_MARGIN_LOGIT_PENALTY = 0.1
 HIER_MARGIN_PATCH_LIMIT = 15
+# Compare the last two complete wide/fine pairs at API precision.
+HIER_MARGIN_CHECKPOINTS = (6, 8)
 
 # Maximum net fanout considered as hierarchy signal when forming hard clusters.
 CLUSTER_MAX_FANOUT = 8
@@ -525,9 +533,8 @@ HIER_COLDSPOT_LOCAL_HARD_RELOC_TOP_K = 24
 HIER_COLDSPOT_LOCAL_SOFT_RELOC_TOP_K = 64
 # Candidate cold cells considered per local relocation source.
 HIER_COLDSPOT_LOCAL_RELOC_TARGETS = 8
-# Number of shape-preserving whole-cluster variants generated for each selected
-# opportunity-ranked coldspot cluster.
-HIER_COLDSPOT_WHOLE_VARIANTS = 5
+# Refine the first whole-cluster kick, then keep the independent micro-shift replay.
+HIER_COLDSPOT_WHOLE_VARIANTS = 1
 # Number of distinct low-congestion anchors considered by whole-cluster variants.
 HIER_COLDSPOT_ANCHOR_VARIANTS = 3
 # Compacting scale used by shape-preserving whole-cluster layouts.

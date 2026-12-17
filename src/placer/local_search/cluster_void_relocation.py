@@ -7,6 +7,8 @@ from collections.abc import Callable, Mapping, Sequence
 
 import numpy as np
 
+from utils.config import HAS_NUMBA, _numba_njit
+
 from placer.local_search.fields import weighted_congestion_field
 from placer.shared.geometry import _hard_group_is_legal
 from placer.scoring.wirelength import _build_wl_cache
@@ -340,12 +342,18 @@ def _boxes_overlap(pos: np.ndarray, half_w: np.ndarray, half_h: np.ndarray) -> b
 
 def _soft_avoids_hard(new_soft, indices, soft_hw, soft_hh, hard_pos, hw, hh) -> bool:
     for local, soft_index in enumerate(indices):
-        dx = np.abs(hard_pos[:, 0] - new_soft[local, 0])
-        dy = np.abs(hard_pos[:, 1] - new_soft[local, 1])
-        overlap = (dx < hw + soft_hw[int(soft_index)]) & (dy < hh + soft_hh[int(soft_index)])
-        if bool(np.any(overlap)):
-            return False
+        for j in range(len(hard_pos)):
+            if (
+                abs(hard_pos[j, 0] - new_soft[local, 0]) < hw[j] + soft_hw[soft_index]
+                and abs(hard_pos[j, 1] - new_soft[local, 1]) < hh[j] + soft_hh[soft_index]
+            ):
+                return False
     return True
+
+
+if HAS_NUMBA:
+    _boxes_overlap = _numba_njit(cache=True)(_boxes_overlap)
+    _soft_avoids_hard = _numba_njit(cache=True)(_soft_avoids_hard)
 
 
 def _translate_soft_group(old_xy, half_w, half_h, rect, desired) -> np.ndarray | None:
@@ -641,6 +649,7 @@ def _void_cluster_relocation(
         "accepted_cluster": -1,
         "accepted_kind": "none",
         "accepted_kinds": [],
+        "round_reports": [],
         "best_proxy_gain": 0.0,
     }
     _void_cluster_relocation.last_stats = stats
@@ -660,6 +669,8 @@ def _void_cluster_relocation(
             break
         if deadline is not None and time.monotonic() >= deadline:
             break
+        round_start = time.perf_counter()
+        scored_before = stats["scored"]
         bases = _large_macro_void_bases(hard_pos, hw, hh, cw, ch, large_area_percentile)
         min_width = max(1, int(min_gap_cells)) * cell_w
         min_height = max(1, int(min_gap_cells)) * cell_h
@@ -1270,8 +1281,6 @@ def _void_cluster_relocation(
             proposals = expansion_rows + legacy_hard + _interleave_lanes(lanes)
         else:
             proposals = legacy_hard + expansion_rows + _interleave_lanes(lanes)
-        if not proposals:
-            break
         remaining = max(0, int(max_scored) - int(stats["scored"]))
         first_cap = min(remaining, 32 if accept_round == 0 else 16)
         best = None
@@ -1332,6 +1341,7 @@ def _void_cluster_relocation(
                     score = float(incremental_scorer.score_move_soft_group(soft_indices, new_soft))
                     required_gain = float(soft_min_gain)
                 stats["scored"] += 1
+                proposal["score_index"] = stats["scored"]
                 if is_expansion:
                     stats["expansion_scored"] += 1
                     stats["expansion_best_proxy_gain"] = max(
@@ -1365,6 +1375,15 @@ def _void_cluster_relocation(
                 break
         if accept_round == 0 and best_expansion is not None:
             best, best_score = best_expansion, best_expansion_score
+        stats["round_reports"].append(
+            dict(
+                round=accept_round,
+                scored=stats["scored"] - scored_before,
+                winner_score_index=best["score_index"] if best is not None else None,
+                gain=current_score - best_score,
+                elapsed_s=time.perf_counter() - round_start,
+            )
+        )
         if best is None:
             break
 

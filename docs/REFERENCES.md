@@ -198,6 +198,8 @@ These papers informed the 2026-07-19 acceleration investigation. The entries
 distinguish accepted implementation from experimental motivation so that
 related-work results are not confused with VivaPlace's measured results.
 
+<a id="ref-21"></a>
+
 21. **ABCDPlace — research context; no direct implementation dependency.**
     Yibo Lin, Wuxi Li, Jiaqi Gu, Haoxing Ren, Brucek Khailany, and David Z.
     Pan, “ABCDPlace: Accelerated Batch-Based Concurrent Detailed Placement on
@@ -206,12 +208,16 @@ related-work results are not confused with VivaPlace's measured results.
     [NVIDIA publication page](https://research.nvidia.com/publication/2020-02_abcdplace-accelerated-batch-based-concurrent-detailed-placement-multi-threaded).
     Its concurrent independent-set matching, global-swap, and local-reordering
     formulation motivated evaluating larger batches. VivaPlace's accepted CSR
-    pair-net union, prepared multi-prefix source reuse, and sparse exact reducers
+    pair-net union, fanout packing, prefix reuse and sparse exact reducers
     are independent CPU implementations that retain sequential first-winner
-    commits. A revision-scoped result cache was measured and rejected; it is
+    commits. Same-cell route reuse and two-member CUDA Graph replay
+    were tested and removed after runtime regressions. See the [follow-up timings](PERFORMANCE_RESEARCH.md#route-reuse-and-swap-replay).
+    A revision-scoped result cache was measured and rejected; it is
     not an ABCDPlace implementation. ABCDPlace's
     reported 2–5× CPU and over 10× GPU results belong to its ISPD and
     industrial experiments and are not VivaPlace performance projections.
+
+<a id="ref-22"></a>
 
 22. **GPU-DPO — future reference; speculative waves were not promoted.**
     Andrew B. Kahng, Jason Liang, and Zhiang Wang, “LSMC Meets GPU
@@ -698,6 +704,57 @@ The proposed adaptations and their priorities are recorded in the
 [training methods review](HIERARCHY_EXPERIMENTS.md#retired-experiments).
 References 42–61 are research context, independent experiments, or future work; none adds a production
 operator or establishes a new VivaPlace score.
+
+## Runtime research
+
+The [IBM performance review](PERFORMANCE_RESEARCH.md) maps references
+[21](#ref-21) and 62–65 to measured costs. The [placer experiments](PERFORMANCE_RESEARCH.md#experiment-results)
+use separate measurements from the papers.
+
+<a id="ref-62"></a>
+
+62. **Deterministic placement — speculative scoring rejected.** Adrian Ludwin and
+    Vaughn Betz, “Efficient and Deterministic Parallel Placement for FPGAs,”
+    ACM Transactions on Design Automation of Electronic Systems 16(3),
+    2011, article 22, 23 pages.
+    [DOI](https://doi.org/10.1145/1970353.1970355) ·
+    [Author PDF](https://www.eecg.toronto.edu/~vaughn/papers/todaes2011_parallel_place.pdf).
+    Section 4.3 discusses detecting interactions between proposed moves.
+    The independent trial invalidated pending scores after each commit.
+    The extra work slowed search.
+
+<a id="ref-63"></a>
+
+63. **Halide — research context.** Jonathan Ragan-Kelley, Connelly Barnes,
+    Andrew Adams, Sylvain Paris, Frédo Durand and Saman Amarasinghe,
+    “Halide: A Language and Compiler for Optimizing Parallelism, Locality,
+    and Recomputation in Image Processing Pipelines,” ACM PLDI 2013,
+    pp. 519–530.
+    [DOI](https://doi.org/10.1145/2491956.2462176) ·
+    [Author PDF](https://www.connellybarnes.com/work/publications/2013_halide_pldi.pdf).
+    A Numba experiment rejected row-wise smoothing and retained sparse
+    density updates. Both apply locality ideas independently of Halide.
+
+<a id="ref-64"></a>
+
+64. **SOCK — research context.** Edward Oakes, Leon Yang, Dennis Zhou,
+    Kevin Houck, Tyler Harter, Andrea C. Arpaci-Dusseau and Remzi H.
+    Arpaci-Dusseau, “SOCK: Rapid Task Provisioning with Serverless-Optimized
+    Containers,” USENIX ATC 2018, pp. 57–70.
+    [USENIX paper and proceedings metadata](https://www.usenix.org/conference/atc18/presentation/oakes).
+    The development runner independently reuses imports in spawned workers.
+    Each design has its own placement and evaluator state.
+
+<a id="ref-65"></a>
+
+65. **WarpSelect — research context.** Jeff Johnson, Matthijs Douze and
+    Hervé Jégou, “Billion-Scale Similarity Search with GPUs,” IEEE Transactions
+    on Big Data 7(3), 2021, pp. 535–547.
+    [DOI](https://doi.org/10.1109/TBDATA.2019.2921572) ·
+    [Author preprint](https://arxiv.org/abs/1702.08734).
+    The production CUDA reducer uses an independent block-wide radix
+    selection algorithm with register-resident keys. The paper's WarpSelect
+    targets nearest-neighbor search with different precision.
 
 ## Project, Evaluator, Data, and Tool Links
 

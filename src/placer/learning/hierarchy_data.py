@@ -62,7 +62,7 @@ def sample_field(field, xy, canvas):
     return field[cells[:, 1], cells[:, 0]]
 
 
-def propose(hierarchy, benchmark, positions, regions, field, units_by_group):
+def propose(hierarchy, benchmark, positions, regions, field, units_by_group, gpu=None):
     """Reuse tile-unit eligibility; translate bundles rigidly within existing margins."""
     if hierarchy.location_graph is None:
         raise ValueError("a captured canonical location graph is required")
@@ -75,13 +75,19 @@ def propose(hierarchy, benchmark, positions, regions, field, units_by_group):
     cell = canvas / [cols, rows]
     yy, xx = np.indices(field.shape)
     cells = np.column_stack(((xx.ravel() + 0.5) * cell[0], (yy.ravel() + 0.5) * cell[1]))
+    if gpu is not None:
+        return (
+            gpu.proposals(units_by_group.values(), positions, regions, cells, field, cell),
+            regions,
+        )
     graph = hierarchy.location_graph
     result, seen = [], set()
 
     def add(indices, targets, kind):
+        targets = np.asarray(targets, dtype=np.float32).astype(np.float64)
         order = np.argsort(indices, kind="stable")
         indices = np.asarray(indices, dtype=np.int64)[order]
-        targets = np.asarray(targets, dtype=np.float32).astype(np.float64)[order]
+        targets = targets[order]
         if (
             not np.isfinite(targets).all()
             or np.array_equal(targets, positions[indices])
@@ -113,6 +119,8 @@ def propose(hierarchy, benchmark, positions, regions, field, units_by_group):
         result.append(Candidate(indices, targets, kind, heuristic))
 
     for units in units_by_group.values():
+        if not units:
+            continue
         centers = np.array([positions[u].mean(axis=0) for u in units])
         for i, unit in enumerate(units):
             lo = centers[i] + np.max(regions[unit, :2] - positions[unit], axis=0)

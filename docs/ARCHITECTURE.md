@@ -38,7 +38,7 @@ following rules govern changes to membership, geometry and accepted scores.
   one parent/child level. Geometry can reinforce a structural edge. Soft
   macros can belong to a leaf or bridge multiple leaves. Explicit paths can
   define rigid bundles. Routing groups never acquire ownership.
-- **Seeds.** Legalization reserves fixed obstacles first. Two bounded
+- **Seeds.** Legalization reserves fixed obstacles first. Up to two bounded
   [Re²MaP-inspired](REFERENCES.md) rounds freeze one additional eligible
   2–16-hard-macro leaf each. The separate initial-anchor repair freezes two
   to four distributed leaves when grouped DREAMPlace fails the contract
@@ -92,6 +92,11 @@ positions and shared nets affect ranking. They never create hierarchy edges.
 
 1. [Rank complete moves](../src/placer/learning/refinement.py) from one
    snapshot after cluster tiles. Score at most 16 admitted in-region moves.
+   Check the clamped snapshot for islands that fail spread or bounding-box
+   span. Reject a trial immediately if it leaves the hard members of any
+   such island unchanged. Neighbors outside an island affect impurity, so
+   impurity alone cannot trigger this shortcut. Survivors still undergo
+   full admission checks. Rejections do not consume the scoring quota.
    Keep the best legal improvement above 1e-6. If none wins, return the
    validated clamped baseline or revalidate the selected seed if necessary.
 2. [Refine the floor](../src/placer/learning/margins.py) at radii 2, 0.5, 4,
@@ -99,17 +104,152 @@ positions and shared nets affect ranking. They never create hierarchy edges.
    and rank complete moves at each sweep. Margins guide the search with a
    squared excess penalty of 1e-5. Fixed macros, bridges, rigid groups,
    ownership, canvas bounds and active hierarchy limits stay protected.
+   In sweeps seven and eight, skip singleton targets identical to the live
+   source position at API precision. Keep the ordered sources and all scales.
 3. Update provisional routing and density as moves accumulate. Split failing
-   patches and keep only subsets with fresh exact gains above 1e-6. After
-   sweep eight, repair rounded contacts and check both corner and center
-   overlap tests. Restore the verified starting floor if the candidate loses
-   its gain or violates the contract. Recheck the final float32 placement.
+   patches and keep only subsets with fresh exact gains above 1e-6. Finalize
+   copies at sweeps six and eight (`HIER_MARGIN_CHECKPOINTS`). Repair rounded
+   contacts and check both corner and center overlap tests in one compiled
+   scan of every hard pair at float32 precision. Search uses corner checks
+   alone so a rounded contact can reach the repair step. Corrections at
+   sweep six leave the search trajectory unchanged.
+4. Compare the legal starting floor and eligible checkpoints using
+   `compute_proxy_cost` on float32 tensors with a separate PlacementCost
+   instance. The loader copies the pristine evaluator through an in-memory
+   serialization round trip before installing any search patches. Checkpoint
+   scoring consumes this independent copy once. If the copy is unavailable,
+   it loads a fresh evaluator from disk. Keep the earlier placement unless the evaluator gain exceeds
+   1e-6. Rebuild the search score and synchronize the graph on the winner.
+   The final legality and hierarchy audit applies to the returned placement.
 
 Telemetry separates `final_transformer_refinement` from
 `spatial_margin_sweeps`. The latter records each radius, incremental trials,
-proposed and retained moves, score, corrections and timing. The initial
+proposed and retained moves, score, corrections and timing. The sweep rows
+describe the search trajectory. `selected_sweep` (zero for the start),
+`evaluator_scores` and `checkpoint_s` describe selection separately.
+The pass and final audit keep the winner's internal score. The initial
 16-candidate allowance applies only to the first stage. See the
 [model record](HIERARCHY_EXPERIMENTS.md) and [current results](PROGRESS.md).
+
+### Trial scoring and audits
+
+Every sweep constructs a fresh scorer from the retained floor. The netlist
+owns the macro-to-net index. Sequential scorers transfer the prepared pin
+tables, their scratch buffers and the CUDA trial engine. This leaves each
+scorer with its own positions, wirelength, occupancy and smoothed routes.
+The next device batch refreshes the live baseline. This reuse is local to
+one netlist and leaves checkpoint restore behavior unchanged.
+
+The [route builder](../src/placer/routing/apply.py) counts fanouts and pins
+for the touched nets, then fills compact pin and fanout arrays in a compiled
+loop. This preserves net order within each fanout and pin order within each
+net. These tables contain no candidate coordinates or trial scores.
+
+The [CPU scorer](../src/placer/scoring/incremental.py) removes the source
+once per batch. A Numba loop routes each target and gathers pin positions
+directly from the touched nets. Singleton trials smooth only affected
+horizontal columns and vertical rows. Hard trials retain the scalar order
+of occupancy additions and subtractions. Compound moves score the entire
+unit together, combining the old and new routing bounds and merging changed
+density and congestion values with the unchanged sorted tails. Commits
+invalidate these tails. Group trials use scratch grids and do not commit
+intermediate member positions.
+
+The sweep computes bounds, stationary masks and margin penalties together
+for one- and two-member units. Larger bundles keep the original NumPy
+reduction order. For one target that exactly exchanges two committed
+centers, the CPU uses the corresponding hard–hard, hard–soft or soft–soft
+swap scorer. A compiled kernel applies blockage for one or two rectangles
+in the same overlap and boundary-correction order as the general scatter.
+
+Soft CPU batches reuse the combined smoothed demand and hard blockage
+outside the affected strips. After the source is removed, every candidate
+can only add occupancy. For batches of at least three targets, the scorer
+uses the positive kth-largest baseline occupancy as a lower bound for the
+top-k tail, keeping all ties. It reads this tail once per batch, then updates
+its values and adds any new contenders from cells touched by each target.
+A nonpositive cutoff keeps the full reduction.
+The full reducer checks winning gains and reruns the entire batch for near
+ties or threshold decisions within 1e-10. The search still tests every
+eligible target. Other callers use the full reducer directly.
+
+Regional CPU swaps accumulate touched-net wirelength while routing the
+trial pins, using the same pin and net order. They reuse the scorer's
+workspace for the raw routes, bounds, wirelength and trial blockage grids.
+Each scored prefix still uses the live committed baseline.
+
+The hierarchy audit computes owned-soft distances by cluster and uses a
+compiled point-to-segment distance for bridges. Void search stops its
+rectangle scan at the first conflict. Both preserve the existing thresholds.
+
+### CUDA refinement
+
+The [CUDA ranker](../src/placer/learning/cuda_ranking.py) runs when the main
+process can load CUDA Python bindings and NVRTC for a compatible GPU. The
+[spatial kernels](../src/placer/learning/spatial.cu) select cold destinations
+and swap partners, compute incident-edge costs, and find the nearest 16
+stationary rectangles at both endpoints. Equal distances retain macro index
+order. On CPU the candidate rows are stably grouped before the compiled
+neighbor scan so it excludes every member of each move. Shared nets include
+high-fanout nets. NumPy packs complete relocations and swaps by partition,
+checks rounded bounds and removes duplicates in proposal order. Feature construction, inference and
+stable sorting run on the GPU. The eight sweeps share adjacency, net membership
+and attention buckets. Positions, fields and candidate features refresh each
+sweep. CPU proposal generation and packing remain available independently
+of the model device.
+
+During the eight sweeps, the frozen 32-wide, two-head float32 ranker uses
+one CUDA Graph per floor for the fixed-size hierarchy encoder. The first
+call warms the encoder and the second captures it. Precomputed valid rows
+remove data-dependent indexing during capture. The variable-sized candidate
+head runs outside the graph. Two kernels combine endpoint feature construction
+with query/key dot products and gather weighted values directly from the
+node projections. The geometry projection and softmax still run in PyTorch.
+Group and move means use ordered segments to avoid nondeterministic atomic
+addition. The initial 16-candidate pass uses eager inference. The checkpoint,
+training path, search order rules and acceptance gates are unchanged.
+
+[Incremental CUDA trials](../src/placer/scoring/cuda_trials.py) score multiple
+targets for one hard, soft or compound source, or one prepared swap prefix,
+against the same committed placement. The [kernels](../src/placer/scoring/trials.cu)
+compute touched-net HPWL, routes with duplicate cells collapsed, hard blockage,
+smoothed congestion and occupancy. For grids up to 2,304 cells one CUDA
+block per candidate reduces both tails in float64. Each of 256 threads
+holds up to 18 keys, enough for both routing directions. Byte histograms
+locate each cutoff. The block sums the values above it and the required
+number of ties. Larger grids use PyTorch top-k. The scoring batch and
+the CPU commit order are unchanged.
+Each scorer keeps topology on the device. After a commit the next CUDA
+batch refreshes positions, routes and occupancy from pinned memory. Unchanged
+hard blockage stays on the device. Each route cell is normalized once
+before the smoothing window reads it. Singleton CPU preparation overlaps GPU scoring.
+Between commits only the wirelength total and moves need an update.
+Singleton batches use a 24-row CUDA Graph for short batches and a 38-row
+graph (`CUDA_TRIAL_REPLAY_TARGETS`) for up to 32 local probes, four axis
+shifts and two cold destinations. Unused rows repeat
+the last live target and are excluded from results and quotas. Larger batches,
+compound moves and swap prefixes use ordinary launches. Sources still commit
+in order on the CPU. Near ties
+and decisions within 1e-10 of the sweep threshold use the reference scorer.
+The CPU reducer also checks provisional winners so last-bit differences in
+predicted gains cannot reorder patch splits. Singleton preparation and
+rollback preserve the rounding of the CPU density
+grid, including scalar trial additions and subtractions.
+
+The CPU handles batches below 12 targets or 24,000 target–grid-cell pairs
+(`CUDA_TRIAL_MIN_TARGETS`, `CUDA_TRIAL_MIN_CELLS`). Margin sweeps additionally
+use CPU trial scoring below 2,304 grid cells (`CUDA_SWEEP_MIN_GRID_CELLS`).
+This cutoff leaves CUDA ranking and regional swaps enabled. A compiled CPU
+scan checks singleton and grouped hard targets against live float32 corners.
+All moving members are at their proposed positions during each group check.
+The CPU scorer also handles fractional
+routing weights, weights outside the exact atomic sum range, nets above 96
+pins and grids below ten cells. The fresh float32 proxy and all legality and
+hierarchy gates remain authoritative. Sweep telemetry includes `cuda_ranking`
+and `cuda_trials`. The latter counts GPU evaluations, including targets
+subsequently checked on CPU. Regional swaps also report `cuda_trials`.
+The [IBM and NG45 retest](PROGRESS.md#cuda-refinement) records trial counts,
+independent float32 rescoring and hierarchy checks for all 21 designs.
 
 ## Main Components
 
@@ -147,6 +287,13 @@ proposed and retained moves, score, corrections and timing. The initial
 ## Hierarchy Pipeline
 
 ### 1. Cluster Derivation
+
+Balanced graph splitting uses Numba to sum affinity weights for groups
+of 32 through 1,024 members. The temporary matrix uses local member slots
+and occupies at most 8 MiB. It is discarded after the split. Both smaller
+and larger splits use the direct dictionary path. Both paths preserve
+set traversal, Python's version-specific float summation and the original
+candidate tie order. The canonical hierarchy graph remains unchanged.
 
 `HierarchyModel.build()` derives hard-macro clusters from RTL instance-path
 prefixes when macro names carry useful coverage (e.g. NG45), otherwise from
@@ -241,14 +388,10 @@ process's CUDA detection and applies to ordinary and recurrent seeds. CUDA
 cache keys add a backend suffix, while existing CPU cache keys remain valid.
 Cache hits report their backend and skip the subprocess on either setting.
 Grouping, BB updates, legalization, and all seed/final hierarchy gates are the
-same. The focused backend comparison is recorded in
-`ml_data/dreamplace_cuda/20260909/results.md`: CUDA improves IBM04 and preserves
-IBM10/12 exactly, but the nine fresh seed calls take 88.76s versus 72.01s on
-the RTX 4050. CUDA remains opt-in; no full-suite promotion is claimed.
-The requested normal-guard IBM `--all` follow-up reaches AVG 1.1806, 17/17 VALID,
-zero hard overlaps, and all final audits passing in 980.93s placer time, with
-55 fresh CUDA seed calls. This has no paired CPU control; see
-`ml_data/dreamplace_cuda/20260909/cuda_all/results.md`.
+same. The [backend diagnostic](../test/diagnostic/run_dreamplace_cuda_comparison.py)
+records bridge elapsed time and the solver's placement, optimizer and
+initialization timings when the log supplies them. These timers overlap.
+See the [paired solver checks](PROGRESS.md#cuda-refinement) for the CPU default.
 
 `run_dreamplace()` accepts `cluster_groups` and `group_weight`; the bridge
 adds synthetic clique nets among each cluster's hard and soft members so
@@ -290,28 +433,32 @@ the original comparison is in `d9c8c74:docs/PROGRESS.md`.
 ### 3. Seed Portfolio Selection
 
 Grouped DREAMPlace is one candidate seed among several: legalized
-`initial.plc`, two recurrent hierarchy prototypes, and an explicit-tag-only
+`initial.plc`, up to two recurrent hierarchy prototypes, and an explicit-tag-only
 route-channel candidate. The ordinary initial
 candidate is explicitly hierarchy-aware: clusters and members legalize
 consecutively in low-fanout connectivity-pressure × area order. The reference
-`initial.plc` is legalized before
-any immutable limit is built; the same legalized coordinates are then
-exact-scored as the ordinary initial candidate. Each scored candidate records a
+`initial.plc` is legalized before any immutable limit is built. Before scoring
+each seed, the pipeline checks float32 box corners. If a rounded edge crosses
+the canvas, it clamps movable centers at API precision, preserving the original
+float64 coordinates on unchanged axes. Seed selection requires hard legality
+as well as the hierarchy contract. This keeps both the initial audit checkpoint
+and the search floor usable for later restores. Each scored candidate records a
 richer hierarchy vector covering mean and worst hard-cluster spread,
 nearest-neighbor cluster impurity, weighted inter-cluster edge stretch,
 owned-soft distance, and bridge-soft corridor distance. Each vector component
 must remain within its independent absolute-or-relative slack from the
 legalized reference. Non-mandatory alternatives whose immutable hard
-components already fail are rejected before exact scoring. Production first
+components already fail are rejected before exact scoring. A recursive
+prototype that fails this prefilter ends its branch before freezing another
+leaf. This heuristic can miss a later recovery. A failure at the subsequent
+full contract check still allows the prototype to supply anchors. Production first
 removes every candidate that fails the immutable component contract, then
 selects the lowest exact proxy, breaking exact ties by stable candidate name.
 Hierarchy composite and headroom remain diagnostic values; neither can promote
 a higher-cost seed. The former hierarchy-band/headroom modes and their runtime
 switch are removed. The selected seed becomes the reference for the same
 six-component contract at pass checkpoints and final rollback.
-If no candidate satisfies the component contract, selection fails closed unless
-the reference candidate itself passes; an invalid fallback is never promoted
-to become the hierarchy baseline.
+If no legal candidate satisfies the component contract, selection fails closed.
 A mandatory candidate that has lower exact proxy than the selected seed and
 misses exactly one component is a repair candidate. Production deterministically
 interpolates it toward the authoritative passing reference, legalizes each
@@ -366,7 +513,9 @@ Hard macros legalize in an order that keeps cluster members adjacent
 cluster, then unclustered macros), followed by a default-order safety pass
 to guarantee legality. Each macro's expanding-ring search runs in a cached
 Numba kernel with the original lexicographic candidate order, strict overlap
-tests, and minimum-displacement tie behavior. Python retains the between-macro
+tests, and minimum-displacement tie behavior. It visits the perimeter directly
+and skips collision checks once a candidate cannot improve the ring minimum.
+Connectivity pressure counts repeated hard pins in net order. Python retains the between-macro
 deadline check, and the former vectorized conflict-matrix path remains the
 diagnostic reference.
 
@@ -425,10 +574,21 @@ penalty) stays within `HIER_QUALITY_BUDGET`.
 swaps against the same congestion/density proposal field. In-region swaps use
 the exact-proxy gate directly; out-of-region swaps must also clear the escape
 threshold. Swap scoring uses the `IncrementalScorer` global topology arrays;
-candidate ranking can use CUDA batch sorting when available, but exact
-scoring remains the acceptance authority either way.
+prepared prefixes can use the [CUDA scorer](#cuda-refinement). Source
+ordering, score quotas and acceptance thresholds apply on both devices.
 
-Each swap source preserves its ranked candidate list. Hard-hard batches first
+In the main swap loop, the density field follows the congestion field. After
+the last hard move of the density field, a failed hard-island check skips
+the remaining soft-soft swaps when a restore checkpoint is available. Soft
+swaps cannot repair hard spread, span or nearest-neighbor impurity. The full
+round audit still runs, followed by the usual micro-shift logic. Each
+`region_swaps` round report records proposed accepts, the skipped leg and
+the audit outcome. Restored rounds contribute zero retained swap accepts
+even when the subsequent micro-shifts improve the score.
+
+Each swap source preserves its ranked candidate list. Soft-soft swaps filter
+both destinations against canvas bounds in one vectorized pass before applying
+the remaining quota. Hard-hard batches first
 score four candidates, hard-soft batches first score eight, and soft-soft
 score twelve. If the first prefix has no acceptable candidate, the scheduler
 scores a second prefix of the same size before the untouched remainder. If
@@ -536,12 +696,19 @@ The end-to-end runtime can rise when earlier passes use the full region budget.
 ### 10. Coldspot Tightening
 
 The search ranks opportunities by congestion gap, open cold-cell capacity
-and displacement. It moves a hot cluster and its owned or bridge soft macros
+and displacement. It refines one whole-cluster kick per selected opportunity
+using the first low-congestion anchor. It moves a hot cluster and its owned or bridge soft macros
 toward a low-congestion window, legalizes the hard macros, then tests swaps
 and relocations inside a border expanded through adjacent open cells.
 Commit requires exact proxy gain and the hierarchy-quality budget. If no kick
 wins, the same local search can run on the existing floor. Weak opportunities
-and repeated dry rounds skip that fallback.
+and repeated dry rounds skip that fallback. The separate micro-shift replay
+can improve the floor even when no kick wins.
+
+`coldspot_work` reports direct and follow-up micro-shift gains and times
+separately. Direct work includes the fallback. Its nested fallback counters
+and per-round candidate counts, original winning proposal rank (one-based),
+gain and timing help identify unproductive work.
 
 ### 11. Final Audit and Bounded Relief
 
@@ -552,6 +719,13 @@ budget, all six component limits, per-leaf island limits, and any active
 parent/child contract. Terminal disjoint-envelope packing and both repair
 replays are removed: envelope intersections alone do not violate macro legality.
 There are no terminal exemptions for edge stretch, impurity, or soft distance.
+
+Small-design polish repeats a complete round only when its audited gain
+exceeds both the polish minimum and the plateau threshold. An empty round
+also stops. The trace reports started rounds, completed gains and plateau
+stops. Void relocation records scores tried, elapsed time, accepted gain
+and the winning score's one-based index across the pass for each round.
+An empty winner means the round retained no move.
 
 After checkpoint selection, one bounded density lane can move only free soft
 macros. It excludes every active, child, and parent owner/bridge role, every
@@ -661,7 +835,10 @@ aggressive binding profile regressed ibm11 and was not promoted.
 ## Scoring and Legality
 
 Candidate island checks request only spread, bounding span, and nearest-neighbor
-impurity. Reporting-only fragmentation, owned-soft p90, and foreign intrusion
+impurity. Each phase reuses its most recent result for identical hard coordinates,
+sizes, cluster membership and selected cluster IDs on the same canvas. Soft
+terms in the hierarchy vector are recomputed. Final reporting computes all
+island metrics afresh. Reporting-only fragmentation, owned-soft p90, and foreign intrusion
 remain in seed/final diagnostics. The limits and acceptance rules are unchanged.
 The void survivor shares initial interior/edge geometry between its two lanes
 and obtains each soft routing unit's nets from the scorer's cached incident-net
@@ -711,9 +888,10 @@ radii and soft-margin penalty are `HIER_MARGIN_RADII` and `HIER_MARGIN_WEIGHT`.
 
 ## Retained performance diagnostics
 
-`test/diagnostic/profile_hierarchy_splits.py` compares compiled CPU neighbor
-sums on captured production split inputs, requiring identical partitions and
-cut ratios. `replay_gpu_soft_refinement.py` replays exact-gated soft proposals;
+`test/diagnostic/profile_hierarchy_splits.py` compares production with
+the Python reference and the original dense CPU experiment on captured
+inputs. All partitions and cut ratios must match.
+`replay_gpu_soft_refinement.py` replays exact-gated soft proposals.
 `run_dreamplace_cuda_comparison.py --capture-final` captures their inputs and
 compares backends. These remain offline diagnostics. Earlier GPU studies are archived in
 `d9c8c74:docs/PROGRESS.md`.

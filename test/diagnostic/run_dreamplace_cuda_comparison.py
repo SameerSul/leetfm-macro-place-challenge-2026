@@ -7,6 +7,7 @@ disabled by default, retaining deterministic quotas; --normal keeps deadlines.
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 import time
@@ -31,7 +32,9 @@ def main():
     const.DREAMPLACE_GPU = bool(args.gpu)
     from dreamplace_bridge import run_bridge as bridge
 
-    files = sorted((run.ROOT / "src").rglob("*.py")) + [Path(__file__)]
+    files = sorted(p for p in (run.ROOT / "src").rglob("*") if p.suffix in {".py", ".cu"}) + [
+        Path(__file__)
+    ]
     (args.out / "source.json").write_text(
         json.dumps(
             dict(
@@ -61,12 +64,24 @@ def main():
         kwargs["keep_log"] = True
         start = time.perf_counter()
         result = original(*positional, **kwargs)
+        elapsed = time.perf_counter() - start
+        design = bridge.dreamplace_design_name(positional[0])
+        log = Path(kwargs["scratch_root"]) / design / "dreamplace.log"
+        timings = {}
+        if log.exists():
+            for phase, seconds in re.findall(
+                r"DREAMPlace - (placement|nesterov initialization|optimizer nesterov) takes ([\d.e+-]+) seconds",
+                log.read_text(errors="replace"),
+            ):
+                key = phase.replace(" ", "_") + "_s"
+                timings[key] = timings.get(key, 0.0) + float(seconds)
         calls.append(
             dict(
                 benchmark=Path(positional[0]).name,
                 seed=seed,
                 gpu=args.gpu,
-                elapsed_s=time.perf_counter() - start,
+                elapsed_s=elapsed,
+                **timings,
             )
         )
         (args.out / "dreamplace_calls.json").write_text(json.dumps(calls, indent=2) + "\n")

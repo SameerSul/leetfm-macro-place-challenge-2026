@@ -10,6 +10,7 @@ from placer.local_search.hierarchy_quality import (
     hierarchy_island_contract,
     hierarchy_island_limits,
     hierarchy_island_metrics,
+    island_metric_cache,
     HIERARCHY_ISLAND_METRICS,
     HIERARCHY_VECTOR_METRICS,
     _neighbor_impurity,
@@ -19,6 +20,26 @@ from placer.local_search.hierarchy_quality import (
     hierarchy_vector_limits,
     hierarchy_vector_margins,
 )
+
+
+def test_island_cache_tracks_mutable_geometry_membership_and_selection():
+    hard = np.array([[1., 1.], [2., 1.], [8., 8.]])
+    sizes = np.ones_like(hard)
+    clusters = {0: np.array([0, 1]), 1: np.array([2])}
+    measure = island_metric_cache(clusters, sizes, 10., 10.)
+    first = measure(hard)
+    assert measure(hard.copy()) is first
+    assert measure(hard, ()) == {}
+    assert measure(hard, [0]) == {0: first[0]}
+    hard[1, 0] += 1
+    changed = measure(hard, [0])
+    assert changed[0]["spread"] > first[0]["spread"]
+    sizes[0, 1] *= 2
+    assert measure(hard, [0])[0]["bbox_span"] > changed[0]["bbox_span"]
+    clusters[0][1], clusters[1][0] = 2, 1
+    assert measure(hard, [0]) == hierarchy_island_metrics(
+        hard, None, clusters, None, sizes, 10., 10., [0], diagnostics=False
+    )
 
 
 def test_island_contract_catches_one_scattered_cluster_hidden_by_averages():

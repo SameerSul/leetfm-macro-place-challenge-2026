@@ -253,6 +253,11 @@ def test_void_relocation_moves_whole_leaf_and_owned_soft_toward_graph_centroid()
 
     assert accepts == 1
     assert score == 0.9
+    stats = _void_cluster_relocation.last_stats
+    reports = stats["round_reports"]
+    assert sum(row["scored"] for row in reports) == stats["scored"]
+    assert 0 < reports[0]["winner_score_index"] <= reports[0]["scored"]
+    assert np.isclose(sum(row["gain"] for row in reports), 1.0 - score)
     assert scorer.committed is not None
     assert np.allclose(np.mean(moved_hard[[2, 3]], axis=0), [10.0, 10.0])
     assert 4.0 <= moved_soft[0, 0] <= 16.0

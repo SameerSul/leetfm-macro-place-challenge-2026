@@ -1003,6 +1003,159 @@ def _smooth_routing_cong_vec(
 if HAS_NUMBA:
 
     @_numba_njit(cache=True, fastmath=False)
+    def _apply_pair_macro_blockage_jit(
+        v_grid,
+        h_grid,
+        a_x,
+        a_y,
+        a_half_w,
+        a_half_h,
+        b_x,
+        b_y,
+        b_half_w,
+        b_half_h,
+        has_b,
+        weight,
+        grid_w,
+        grid_h,
+        grid_row,
+        grid_col,
+        valloc,
+        halloc,
+    ):
+        """Apply one or two hard-macro blockage rectangles in reference order."""
+        tol = 1.0e-5
+
+        # Match routing.apply._apply_macro_routing_scatter_jit: all overlap
+        # contributions precede the top-row and right-column corrections.
+        for macro_idx in range(2):
+            if macro_idx == 1 and not has_b:
+                break
+            if macro_idx == 0:
+                cx = a_x
+                cy = a_y
+                half_w = a_half_w
+                half_h = a_half_h
+            else:
+                cx = b_x
+                cy = b_y
+                half_w = b_half_w
+                half_h = b_half_h
+            x_min = cx - half_w
+            x_max = cx + half_w
+            y_min = cy - half_h
+            y_max = cy + half_h
+            bl_col = int(np.floor(x_min / grid_w))
+            bl_row = int(np.floor(y_min / grid_h))
+            ur_col = int(np.floor(x_max / grid_w))
+            ur_row = int(np.floor(y_max / grid_h))
+            if ur_row < 0 or ur_col < 0 or bl_row >= grid_row or bl_col >= grid_col:
+                continue
+            bl_col = min(max(bl_col, 0), grid_col - 1)
+            bl_row = min(max(bl_row, 0), grid_row - 1)
+            ur_col = min(max(ur_col, 0), grid_col - 1)
+            ur_row = min(max(ur_row, 0), grid_row - 1)
+            for row in range(bl_row, ur_row + 1):
+                cell_y_min = grid_h * row
+                cell_y_max = grid_h * (row + 1)
+                y_dist = min(cell_y_max, y_max) - max(cell_y_min, y_min)
+                if y_dist < 0.0:
+                    y_dist = 0.0
+                base = row * grid_col
+                for col in range(bl_col, ur_col + 1):
+                    cell_x_min = grid_w * col
+                    cell_x_max = grid_w * (col + 1)
+                    x_dist = min(cell_x_max, x_max) - max(cell_x_min, x_min)
+                    if x_dist < 0.0:
+                        x_dist = 0.0
+                    cell = base + col
+                    v_grid[cell] += x_dist * valloc * weight
+                    h_grid[cell] += y_dist * halloc * weight
+
+        for macro_idx in range(2):
+            if macro_idx == 1 and not has_b:
+                break
+            if macro_idx == 0:
+                cx = a_x
+                cy = a_y
+                half_w = a_half_w
+                half_h = a_half_h
+            else:
+                cx = b_x
+                cy = b_y
+                half_w = b_half_w
+                half_h = b_half_h
+            x_min = cx - half_w
+            x_max = cx + half_w
+            y_min = cy - half_h
+            y_max = cy + half_h
+            bl_col = int(np.floor(x_min / grid_w))
+            bl_row = int(np.floor(y_min / grid_h))
+            ur_col = int(np.floor(x_max / grid_w))
+            ur_row = int(np.floor(y_max / grid_h))
+            if ur_row < 0 or ur_col < 0 or bl_row >= grid_row or bl_col >= grid_col:
+                continue
+            bl_col = min(max(bl_col, 0), grid_col - 1)
+            bl_row = min(max(bl_row, 0), grid_row - 1)
+            ur_col = min(max(ur_col, 0), grid_col - 1)
+            ur_row = min(max(ur_row, 0), grid_row - 1)
+            if ur_row == bl_row:
+                continue
+            bottom_partial = abs((grid_h * (bl_row + 1) - y_min) - grid_h) > tol
+            top_partial = abs((y_max - grid_h * ur_row) - grid_h) > tol
+            if not (bottom_partial or top_partial):
+                continue
+            base = ur_row * grid_col
+            for col in range(bl_col, ur_col + 1):
+                cell_x_min = grid_w * col
+                cell_x_max = grid_w * (col + 1)
+                x_dist = min(cell_x_max, x_max) - max(cell_x_min, x_min)
+                if x_dist < 0.0:
+                    x_dist = 0.0
+                v_grid[base + col] -= x_dist * valloc * weight
+
+        for macro_idx in range(2):
+            if macro_idx == 1 and not has_b:
+                break
+            if macro_idx == 0:
+                cx = a_x
+                cy = a_y
+                half_w = a_half_w
+                half_h = a_half_h
+            else:
+                cx = b_x
+                cy = b_y
+                half_w = b_half_w
+                half_h = b_half_h
+            x_min = cx - half_w
+            x_max = cx + half_w
+            y_min = cy - half_h
+            y_max = cy + half_h
+            bl_col = int(np.floor(x_min / grid_w))
+            bl_row = int(np.floor(y_min / grid_h))
+            ur_col = int(np.floor(x_max / grid_w))
+            ur_row = int(np.floor(y_max / grid_h))
+            if ur_row < 0 or ur_col < 0 or bl_row >= grid_row or bl_col >= grid_col:
+                continue
+            bl_col = min(max(bl_col, 0), grid_col - 1)
+            bl_row = min(max(bl_row, 0), grid_row - 1)
+            ur_col = min(max(ur_col, 0), grid_col - 1)
+            ur_row = min(max(ur_row, 0), grid_row - 1)
+            if ur_col == bl_col:
+                continue
+            left_partial = abs((grid_w * (bl_col + 1) - x_min) - grid_w) > tol
+            right_partial = abs((x_max - grid_w * ur_col) - grid_w) > tol
+            if not (left_partial or right_partial):
+                continue
+            for row in range(bl_row, ur_row + 1):
+                cell_y_min = grid_h * row
+                cell_y_max = grid_h * (row + 1)
+                y_dist = min(cell_y_max, y_max) - max(cell_y_min, y_min)
+                if y_dist < 0.0:
+                    y_dist = 0.0
+                h_grid[row * grid_col + ur_col] -= y_dist * halloc * weight
+
+    @_numba_njit(cache=True, fastmath=False)
     def _apply_macro_routing_scatter_jit(
         V_macro_flat,
         H_macro_flat,
@@ -1115,6 +1268,28 @@ def _apply_macro_routing(
     hrouting_alloc: float,
 ) -> None:
     """Add hard-macro routing blockage to the congestion grids."""
+    if HAS_NUMBA and 1 <= len(hard_x) <= 2:
+        _apply_pair_macro_blockage_jit(
+            V_macro_flat,
+            H_macro_flat,
+            hard_x[0],
+            hard_y[0],
+            half_w[0],
+            half_h[0],
+            hard_x[-1],
+            hard_y[-1],
+            half_w[-1],
+            half_h[-1],
+            len(hard_x) == 2,
+            1.0,
+            grid_w,
+            grid_h,
+            grid_row,
+            grid_col,
+            vrouting_alloc,
+            hrouting_alloc,
+        )
+        return
     x_min = hard_x - half_w
     x_max = hard_x + half_w
     y_min = hard_y - half_h
@@ -1232,6 +1407,46 @@ def _apply_macro_routing(
             )
 
 
+@_numba_njit(cache=True, boundscheck=True)
+def _pack_route_nets_jit(net_indices, starts, lengths, weights, refs, x_off, y_off):
+    """Gather touched pins and group local net starts by fanout in one allocation pass."""
+    size = n2 = n3 = n4 = 0
+    longest = 1
+    for net in net_indices:
+        length = lengths[net]
+        size += length
+        n2 += length == 2
+        n3 += length == 3
+        n4 += length >= 4
+        if length >= 4:
+            longest = max(longest, length)
+    modules = np.empty(size, np.int64)
+    x = np.empty(size)
+    y = np.empty(size)
+    s2, w2 = np.empty(n2, np.int64), np.empty(n2)
+    s3, w3 = np.empty(n3, np.int64), np.empty(n3)
+    s4, w4 = np.empty(n4, np.int64), np.empty(n4)
+    l4 = np.empty(n4, np.int64)
+    cursor = i2 = i3 = i4 = 0
+    for net in net_indices:
+        length = lengths[net]
+        if length == 2:
+            s2[i2], w2[i2] = cursor, weights[net]
+            i2 += 1
+        elif length == 3:
+            s3[i3], w3[i3] = cursor, weights[net]
+            i3 += 1
+        elif length >= 4:
+            s4[i4], l4[i4], w4[i4] = cursor, length, weights[net]
+            i4 += 1
+        for pin in range(starts[net], starts[net] + length):
+            modules[cursor] = refs[pin]
+            x[cursor] = x_off[pin]
+            y[cursor] = y_off[pin]
+            cursor += 1
+    return modules, x, y, s2, w2, s3, w3, s4, l4, w4, longest
+
+
 def _build_net_routing_struct(plc, net_indices: np.ndarray):
     """Precompute routing data for a set of nets."""
     if len(net_indices) == 0:
@@ -1241,6 +1456,40 @@ def _build_net_routing_struct(plc, net_indices: np.ndarray):
     starts = cache["starts"]
     lengths = cache["lengths"]
     net_weights = wl_cache["net_weights"]
+    if HAS_NUMBA:
+        modules, x, y, s2, w2, s3, w3, s4, lengths4, w4, longest = _pack_route_nets_jit(
+            net_indices,
+            starts,
+            lengths,
+            net_weights,
+            wl_cache["ref_idx"],
+            wl_cache["x_off"],
+            wl_cache["y_off"],
+        )
+        total_pins = len(modules)
+        if not total_pins:
+            return None
+        n_l4 = len(lengths4)
+        jit = {
+            "pin_gcell": np.empty(total_pins, dtype=np.int64),
+            "pin_module": modules,
+            "pin_x_off": x,
+            "pin_y_off": y,
+            "starts2": s2,
+            "weights2": w2,
+            "starts3": s3,
+            "weights3": w3,
+            "starts4": s4,
+            "lengths4": lengths4,
+            "weights4": w4,
+            "unique_sinks": np.empty(longest - 1, dtype=np.int64),
+            "three_g0": np.empty(n_l4, dtype=np.int64),
+            "three_g1": np.empty(n_l4, dtype=np.int64),
+            "three_g2": np.empty(n_l4, dtype=np.int64),
+            "three_weights": np.empty(n_l4, dtype=np.float64),
+        }
+        return {"jit": jit}
+
     inv = wl_cache["ref_inv"]
 
     starts_s = starts[net_indices]
@@ -1288,45 +1537,6 @@ def _build_net_routing_struct(plc, net_indices: np.ndarray):
                 "global_pin_idx_local": global_pin_idx_local,
             }
 
-    if HAS_NUMBA:
-        l2_indices = np.flatnonzero(struct["mask_l2"])
-        l3_indices = np.flatnonzero(struct["mask_l3"])
-        l4_indices = np.flatnonzero(mask_l4)
-        starts2 = cumsum_lens[l2_indices] if l2_indices.size else np.empty(0, dtype=np.int64)
-        starts3 = cumsum_lens[l3_indices] if l3_indices.size else np.empty(0, dtype=np.int64)
-        starts4 = cumsum_lens[l4_indices] if l4_indices.size else np.empty(0, dtype=np.int64)
-        lengths4 = lengths_s[l4_indices] if l4_indices.size else np.empty(0, dtype=np.int64)
-        n_l4 = int(l4_indices.size)
-        max_l4_sinks = int(lengths4.max() - 1) if n_l4 else 0
-        unique_ref = wl_cache["unique_ref"]
-        struct["jit"] = {
-            "pin_gcell": np.empty(total_pins, dtype=np.int64),
-            "pin_module": np.ascontiguousarray(unique_ref[struct["pin_ref_local"]], dtype=np.int64),
-            "pin_x_off": np.ascontiguousarray(
-                wl_cache["x_off"][sub_pin_idx_in_flat], dtype=np.float64
-            ),
-            "pin_y_off": np.ascontiguousarray(
-                wl_cache["y_off"][sub_pin_idx_in_flat], dtype=np.float64
-            ),
-            "starts2": np.ascontiguousarray(starts2, dtype=np.int64),
-            "weights2": np.ascontiguousarray(
-                struct["weights_unsigned"][l2_indices], dtype=np.float64
-            ),
-            "starts3": np.ascontiguousarray(starts3, dtype=np.int64),
-            "weights3": np.ascontiguousarray(
-                struct["weights_unsigned"][l3_indices], dtype=np.float64
-            ),
-            "starts4": np.ascontiguousarray(starts4, dtype=np.int64),
-            "lengths4": np.ascontiguousarray(lengths4, dtype=np.int64),
-            "weights4": np.ascontiguousarray(
-                struct["weights_unsigned"][l4_indices], dtype=np.float64
-            ),
-            "unique_sinks": np.empty(max_l4_sinks, dtype=np.int64),
-            "three_g0": np.empty(n_l4, dtype=np.int64),
-            "three_g1": np.empty(n_l4, dtype=np.int64),
-            "three_g2": np.empty(n_l4, dtype=np.int64),
-            "three_weights": np.empty(n_l4, dtype=np.float64),
-        }
     return struct
 
 

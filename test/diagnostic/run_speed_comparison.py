@@ -136,14 +136,14 @@ def audit_saved(directory, names=()):
     )
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-deadlines", action="store_true")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--audit-only", action="store_true")
     parser.add_argument("--compare", type=Path)
     parser.add_argument("names", nargs="*")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     from utils import constants as const
 

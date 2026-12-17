@@ -18,6 +18,7 @@ from placer.local_search.hierarchy_quality import (
     edge_stretch_exceeded,
     hierarchy_island_contract,
     hierarchy_island_metrics,
+    island_metric_cache,
     hierarchy_quality_vector,
     hierarchy_coverage_scope,
     hierarchy_vector_contract,
@@ -401,9 +402,13 @@ def run_post_coldspot_finalize(
             ch,
         )
 
+    island_metrics_for = island_metric_cache(clusters, sizes[:n], cw, ch)
+
     def _contract_violation_values(
         hard_xy: np.ndarray,
         soft_xy: np.ndarray,
+        *,
+        fresh_islands=None,
     ) -> tuple[bool, dict[str, float]]:
         vector = _placement_hierarchy_vector(hard_xy, soft_xy)
         leaf_passed, leaf_violations = hierarchy_vector_contract(
@@ -412,16 +417,7 @@ def run_post_coldspot_finalize(
         )
         violations = dict(leaf_violations)
         passed = bool(leaf_passed)
-        island_metrics = hierarchy_island_metrics(
-            hard_xy,
-            soft_xy,
-            clusters,
-            csofts,
-            sizes[:n],
-            cw,
-            ch,
-            diagnostics=False,
-        )
+        island_metrics = island_metrics_for(hard_xy) if fresh_islands is None else fresh_islands
         island_passed, island_violations = hierarchy_island_contract(
             island_metrics,
             seed_island_limits,
@@ -667,6 +663,7 @@ def run_post_coldspot_finalize(
         escape_min = float(const.HIER_SMALL_DESIGN_RELEASE_ESCAPE_MIN)
         rounds = max(1, int(const.HIER_SMALL_DESIGN_ROUNDS))
         abort_small_design = False
+        round_gains = []
         for _round in range(rounds):
             round_before = float(cur_proxy)
             component_target_pool = _small_design_target_pool(small_scorer)
@@ -932,8 +929,13 @@ def run_post_coldspot_finalize(
                     round_abort = True
                     abort_small_design = True
                     break
-                if float(round_before) - float(cur_proxy) <= min_gain:
-                    break
+            # Even a round with no moves must decide whether to repeat the search.
+            retained = (
+                round_before - float(cur_proxy) if small_last_report["reason"] == "ok" else 0.0
+            )
+            round_gains.append(retained)
+            if retained <= small_gain_threshold:
+                break
         cur_quality = hierarchy_quality_metric_fn(legal, clusters)
         cur_vector_passed = _vector_contract(legal, s_pos)
         if float(cur_proxy) < best_small_score and cur_quality <= audit_limit and cur_vector_passed:
@@ -986,6 +988,11 @@ def run_post_coldspot_finalize(
         trace_extra = {
             "quality": hierarchy_quality_metric_fn(legal, clusters),
             "best_small_quality": float(best_small_quality),
+            "rounds_started": _round + 1,
+            "completed_round_gains": round_gains,
+            "stopped_on_plateau": bool(
+                _round + 1 < rounds and round_gains and round_gains[-1] <= small_gain_threshold
+            ),
             "audit_rollback": bool(small_audit_rollback),
             "high_net_lane": bool(high_net_lane),
             "no_release_low_net_lane": bool(no_release_low_net_lane),
@@ -1099,6 +1106,7 @@ def run_post_coldspot_finalize(
         candidates=int(void_stats.get("candidates", 0)),
         legal=int(void_stats.get("legal", 0)),
         scored=int(void_stats.get("scored", 0)),
+        round_reports=void_stats.get("round_reports", []),
         hierarchy_rejects=int(void_stats.get("hierarchy_rejects", 0)),
         voids=int(void_stats.get("voids", 0)),
         interior_voids=int(void_stats.get("interior_voids", 0)),
@@ -1238,6 +1246,7 @@ def run_post_coldspot_finalize(
         legal, s_pos, benchmark, plc, hierarchy,
         transformer_allowed, model=model,
         hard_region=region, soft_region=soft_region, fallback_seed=selected_seed,
+        island_limits=seed_island_limits,
     )
     restored_seed = transformer_stats["restored_seed"]
     audit_rollback = audit_rollback or restored_seed
@@ -1252,6 +1261,7 @@ def run_post_coldspot_finalize(
         ),
         candidates=transformer_stats["candidates"], scored=transformer_stats["scored"],
         hierarchy_rejects=transformer_stats["hierarchy_rejects"],
+        unchanged_island_rejects=transformer_stats["unchanged_island_rejects"],
         full_exact_scored=transformer_stats["full_exact_scored"],
         checkpoint_sha256=digest,
         checkpoint_train=training_names,
@@ -1274,6 +1284,9 @@ def run_post_coldspot_finalize(
         candidates=sum(row["ranked"] for row in sweeps),
         incremental_trials=sum(row["tested"] for row in sweeps),
         scored=exact_count, sweeps=sweeps, checkpoint_sha256=digest,
+        selected_sweep=sweeps[-1]["selected_sweep"],
+        evaluator_scores=sweeps[-1]["checkpoint_scores"],
+        checkpoint_s=sweeps[-1]["checkpoint_s"],
     )
     _log(f"  [hier] {len(sweeps)} spatial sweeps: proxy {sweep_before:.7f}->{full_proxy:.7f}")
     final_quality = hierarchy_quality_metric_fn(legal, clusters)
@@ -1282,7 +1295,9 @@ def run_post_coldspot_finalize(
     final_parent_vector = _placement_parent_hierarchy_vector(legal, s_pos)
     final_island_metrics = hierarchy_island_metrics(legal, s_pos, clusters, csofts, sizes[:n], cw, ch)
     final_coverage = _hierarchy_coverage(final_vector)
-    vector_audit_passed, final_violation_values = _contract_violation_values(legal, s_pos)
+    vector_audit_passed, final_violation_values = _contract_violation_values(
+        legal, s_pos, fresh_islands=final_island_metrics
+    )
     final_contract_violation_count = len(final_violation_values)
     audit_passed = _is_hard_valid(legal) and final_quality <= audit_limit and vector_audit_passed
     if not audit_passed:

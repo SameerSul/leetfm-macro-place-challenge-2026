@@ -11,6 +11,33 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from placer.shared.geometry import _hard_state_is_legal, hard_api_legal
+from placer.pipeline.segments.floorplan_seed import _bound_seed_hard, select_seed_candidate
+
+
+def test_seed_rounding_repairs_only_movable_boundary_contacts():
+    sizes = torch.full((2, 2), 0.96)
+    benchmark = SimpleNamespace(
+        macro_sizes=sizes, canvas_width=72.6, canvas_height=72.64,
+        get_movable_mask=lambda: torch.tensor([True, False]),
+    )
+    hard = np.array([[1.123456789, 72.64 - float(sizes[0, 1]) / 2], [1., 2.]])
+    canvas = (benchmark.canvas_width, benchmark.canvas_height)
+    assert not hard_api_legal(hard, sizes.numpy(), canvas)
+    bounded = _bound_seed_hard(hard, np.empty((0, 2)), benchmark)
+    assert hard_api_legal(bounded, sizes.numpy(), canvas)
+    assert bounded[0, 0] == hard[0, 0]
+    np.testing.assert_array_equal(bounded[1], hard[1])
+    assert _bound_seed_hard(bounded, np.empty((0, 2)), benchmark) is bounded
+
+
+def test_seed_selection_requires_legality_even_for_the_reference():
+    rows = [
+        dict(name="initial", score=1., hard_legal=False, hierarchy_vector={}),
+        dict(name="other", score=2., hard_legal=True, hierarchy_vector={}),
+    ]
+    assert select_seed_candidate(rows, component_absolute_slack={}) is rows[1]
+    with pytest.raises(ValueError, match="no hard-legal seed"):
+        select_seed_candidate(rows[:1], component_absolute_slack={})
 
 
 @pytest.mark.parametrize("second_x, expected", [(100.2, True), (100.19, False)])

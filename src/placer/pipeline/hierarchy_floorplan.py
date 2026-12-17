@@ -49,6 +49,7 @@ def run_hierarchy_floorplan(
         hierarchy_island_contract,
         hierarchy_island_limits,
         hierarchy_island_metrics,
+        island_metric_cache,
         hierarchy_quality_vector,
         hierarchy_vector_contract,
         hierarchy_vector_limits,
@@ -346,13 +347,14 @@ def run_hierarchy_floorplan(
         legal: int = 0,
         scored: int = 0,
         proposed_after: float | None = None,
+        discarded_accepts: int = 0,
         rollback_report: dict | None = None,
         **extra,
     ) -> PlateauTelemetry:
         rolled_back = bool(rollback_report and rollback_report.get("restored"))
         proposed_after = float(proposed_after if proposed_after is not None else after)
         proposed_accepts = int(accepts)
-        retained_accepts = 0 if rolled_back else proposed_accepts
+        retained_accepts = 0 if rolled_back else proposed_accepts - discarded_accepts
         retained_after = float(after)
         if rolled_back:
             retained_after = float(rollback_report.get("proxy_after", retained_after))
@@ -496,26 +498,18 @@ def run_hierarchy_floorplan(
         return torch.tensor(np.vstack([hard_xy, soft_xy]).astype(np.float32), dtype=torch.float32)
 
     def _hard_connectivity_pressure() -> np.ndarray:
-        pressure = np.zeros(n, dtype=np.float64)
         cache = _build_wl_cache(plc)
-        ref_idx = cache["ref_idx"]
-        net_starts = cache["net_starts"]
-        net_lengths = cache["net_lengths"]
-        net_weights = cache["net_weights"]
-        b_to_a = {int(b): a for a, b in enumerate(plc.hard_macro_indices)}
-        max_fanout = hierarchy.max_fanout
-        for net_i in range(len(net_starts)):
-            length = int(net_lengths[net_i])
-            if length < 2 or length > max_fanout:
-                continue
-            start = int(net_starts[net_i])
-            hard_a = [b_to_a[int(r)] for r in ref_idx[start : start + length] if int(r) in b_to_a]
-            if not hard_a:
-                continue
-            add = float(net_weights[net_i]) / max(1.0, float(len(hard_a) - 1))
-            for i in hard_a:
-                pressure[int(i)] += add
-        return pressure
+        slots = np.full(len(plc.modules_w_pins), -1, dtype=np.int64)
+        slots[plc.hard_macro_indices] = np.arange(n)
+        hard = slots[cache["ref_idx"]]
+        lengths = cache["net_lengths"]
+        nets = cache["pin_to_net"]
+        keep = (hard >= 0) & (lengths[nets] >= 2) & (lengths[nets] <= hierarchy.max_fanout)
+        nets = nets[keep]
+        counts = np.bincount(nets, minlength=len(lengths))
+        weights = cache["net_weights"] / np.maximum(1, counts - 1)
+        # Repeated pins contribute in their original net order.
+        return np.bincount(hard[keep], weights=weights[nets], minlength=n).astype(np.float64)
 
     area = sizes[:n, 0] * sizes[:n, 1]
     pressure = _hard_connectivity_pressure()
@@ -1171,20 +1165,12 @@ def run_hierarchy_floorplan(
             ch,
         )
 
+    island_metrics_for = island_metric_cache(clusters, sizes[:n], cw, ch)
+
     def _vector_contract(hard_xy, soft_xy, island_cluster_ids=None):
         vector = _hierarchy_vector(hard_xy, soft_xy)
         passed, violations = hierarchy_vector_contract(vector, seed_hierarchy_vector_limits)
-        island_metrics = hierarchy_island_metrics(
-            hard_xy,
-            soft_xy,
-            clusters,
-            csofts,
-            sizes[:n],
-            cw,
-            ch,
-            cluster_ids=island_cluster_ids,
-            diagnostics=False,
-        )
+        island_metrics = island_metrics_for(hard_xy, island_cluster_ids)
         island_limits = seed_island_limits
         if island_cluster_ids is not None:
             island_limits = {
@@ -1209,17 +1195,7 @@ def run_hierarchy_floorplan(
         protected = tuple(int(cid) for cid in cluster_ids if int(cid) in seed_island_limits)
         if not protected:
             return True
-        metrics = hierarchy_island_metrics(
-            hard_xy,
-            soft_xy,
-            clusters,
-            csofts,
-            sizes[:n],
-            cw,
-            ch,
-            cluster_ids=protected,
-            diagnostics=False,
-        )
+        metrics = island_metrics_for(hard_xy, protected)
         limits = {cid: seed_island_limits[cid] for cid in protected}
         return bool(hierarchy_island_contract(metrics, limits)[0])
 
@@ -1330,7 +1306,8 @@ def run_hierarchy_floorplan(
             }
         old_quality = hierarchy_quality_metric(h_pos, clusters)
         vector_passed, _old_vector, violations = _vector_contract(h_pos, s_pos)
-        if old_quality <= audit_limit and vector_passed:
+        hard_valid = _hard_valid(h_pos)
+        if hard_valid and old_quality <= audit_limit and vector_passed:
             return {
                 "restored": False,
                 "reason": "ok",
@@ -1344,6 +1321,8 @@ def run_hierarchy_floorplan(
         reason = "hierarchy_vector"
         if old_quality > audit_limit:
             reason = "quality"
+        if not hard_valid:
+            reason = "hard_legality"
         proxy_before = float(r_score)
         full_restore = np.vstack([audit_h, audit_s]).astype(np.float32)
         proxy_after = float(
@@ -2097,6 +2076,13 @@ def run_hierarchy_floorplan(
     swap_t0 = time.monotonic()
     swap_fallback_used = False
     fields = (False, True)
+    swap_round_reports = []
+
+    def _final_soft_allowed(hard_xy):
+        if not seed_island_limits or audit_quality > audit_limit or not _hard_valid(audit_h):
+            return True
+        return hierarchy_island_contract(island_metrics_for(hard_xy), seed_island_limits)[0]
+
     swap_round_enforce = _empty_audit_report()
     for _swap_round in range(swap_rounds):
         if swap_deadline is not None and time.monotonic() >= swap_deadline:
@@ -2167,6 +2153,7 @@ def run_hierarchy_floorplan(
                     ),
                 ),
                 hard_separation=swap_hard_separation,
+                final_soft_allowed=_final_soft_allowed if use_density else None,
             )
             swap_acc += got
             swap_round_masked_accepts += int(got)
@@ -2181,6 +2168,14 @@ def run_hierarchy_floorplan(
         swap_round_enforce = _enforce_audit_checkpoint(
             "region_swaps",
             return_report=True,
+        )
+        swap_round_reports.append(
+            {
+                "round": _swap_round,
+                "proposed_accepts": int(swap_acc - swap_round_start_acc),
+                "skipped_final_soft": bool(stats.get("ss_island_skips")),
+                **swap_round_enforce,
+            }
         )
         if swap_round_enforce.get("restored"):
             r_score = float(swap_round_enforce["proxy_after"])
@@ -2374,6 +2369,8 @@ def run_hierarchy_floorplan(
         avoided_exact_scores=swap_avoided_scored,
         quality=hierarchy_quality_metric(h_pos, clusters),
         stats=swap_stats,
+        round_reports=swap_round_reports,
+        discarded_accepts=sum(r["proposed_accepts"] for r in swap_round_reports if r["restored"]),
         proposed_after=swap_proposed_after,
         rollback_report=swap_enforce,
     )

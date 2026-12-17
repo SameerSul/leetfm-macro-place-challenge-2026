@@ -68,7 +68,7 @@ def _score_count(stats: dict) -> int:
 
 def _stable_exact_prefixes(scored: list, prefix: int):
     """Yield two short stable prefixes followed by the untouched remainder."""
-    if not scored:
+    if len(scored) == 0:
         return
     prefix = max(1, int(prefix))
     if len(scored) <= prefix:
@@ -792,26 +792,28 @@ def _try_soft_soft(
         ranked_idx = np.argsort(rank)[:k_neighbors]
         ranked = cand[ranked_idx]
         ranked_outside = outside[ranked_idx]
-        scored: list[tuple[int, bool]] = []
-        for b_raw, outside_move in zip(ranked, ranked_outside):
-            b = int(b_raw)
-            ax, ay = float(s_pos[b, 0]), float(s_pos[b, 1])
-            bx, by = float(s_pos[a, 0]), float(s_pos[a, 1])
-            if not _in_bounds(ax, ay, soft_hw[a], soft_hh[a], cw, ch):
-                continue
-            if not _in_bounds(bx, by, soft_hw[b], soft_hh[b], cw, ch):
-                continue
-            scored.append((b, bool(outside_move)))
+        x, y = s_pos[ranked].T
+        bx, by = s_pos[a]
+        hw, hh = soft_hw[ranked], soft_hh[ranked]
+        valid = (
+            (soft_hw[a] <= x)
+            & (x <= cw - soft_hw[a])
+            & (soft_hh[a] <= y)
+            & (y <= ch - soft_hh[a])
+            & (hw <= bx)
+            & (bx <= cw - hw)
+            & (hh <= by)
+            & (by <= ch - hh)
+        )
+        scored = ranked[valid]
+        ranked_outside = ranked_outside[valid]
         if max_scored is not None:
             scored = scored[: max(0, int(max_scored) - _score_count(stats))]
         prepared = None
         if len(scored) > int(const.HIER_SWAP_SOFT_SOFT_EXACT_PREFIX) and hasattr(
             scorer, "prepare_swap_soft_soft_source"
         ):
-            prepared = scorer.prepare_swap_soft_soft_source(
-                a,
-                np.asarray([b for b, _ in scored], dtype=np.int64),
-            )
+            prepared = scorer.prepare_swap_soft_soft_source(a, scored)
         accepted = False
         exact_before = int(stats["ss_exact_scores"])
         rank_offset = 0
@@ -819,7 +821,6 @@ def _try_soft_soft(
             scored,
             int(const.HIER_SWAP_SOFT_SOFT_EXACT_PREFIX),
         ):
-            exact_candidates = np.asarray([b for b, _ in exact_rows], dtype=np.int64)
             required_gain = max(min_gain, soft_barrier_gain)
             if prepared is not None:
                 scores = scorer.score_prepared_swap_soft_soft(
@@ -828,9 +829,10 @@ def _try_soft_soft(
                     rank_offset + len(exact_rows),
                 )
             else:
-                scores = scorer.score_swap_soft_soft_many(a, exact_candidates)
+                scores = scorer.score_swap_soft_soft_many(a, exact_rows)
             stats["ss_exact_scores"] += len(exact_rows)
-            for row_rank, ((b, outside_move), score) in enumerate(zip(exact_rows, scores)):
+            for row_rank, (b, score) in enumerate(zip(exact_rows, scores)):
+                outside_move = bool(ranked_outside[rank_offset + row_rank])
                 stats["ss_scores"] += 1
                 if _accept_swap(score, best_score, outside_move, escape_min, required_gain):
                     scorer.commit_swap_soft_soft(a, b)
@@ -1133,6 +1135,7 @@ def _region_bounded_swap_relief(
     graph_mask_penalty_weight: float = 0.0,
     max_scored: "int | None" = None,
     hard_separation: "tuple[np.ndarray, np.ndarray] | None" = None,
+    final_soft_allowed=None,
 ) -> tuple[np.ndarray, np.ndarray, int, float, dict]:
     """Run bounded hierarchy-preserving swap relief."""
     nr, nc = int(benchmark.grid_rows), int(benchmark.grid_cols)
@@ -1140,6 +1143,7 @@ def _region_bounded_swap_relief(
     accepts = 0
     rounds = max(1, int(rounds))
     stats = _new_stats()
+    cuda_before = getattr(incremental_scorer, "cuda_trials_scored", 0)
 
     for round_index in range(rounds):
         if deadline is not None and time.monotonic() > deadline:
@@ -1251,6 +1255,15 @@ def _region_bounded_swap_relief(
                 hard_separation,
             )
             accepts += got
+        # Only the last soft-only leg cannot be rescued by a subsequent hard swap.
+        if (
+            enable_ss
+            and round_index == rounds - 1
+            and final_soft_allowed is not None
+            and not final_soft_allowed(hard_pos)
+        ):
+            stats["ss_island_skips"] = 1
+            break
         if enable_ss:
             got, best_score = _try_soft_soft(
                 soft_pos,
@@ -1279,4 +1292,5 @@ def _region_bounded_swap_relief(
             )
             accepts += got
 
+    stats["cuda_trials"] = getattr(incremental_scorer, "cuda_trials_scored", 0) - cuda_before
     return hard_pos, soft_pos, accepts, best_score, stats

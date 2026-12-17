@@ -18,6 +18,7 @@ class AttentionBucket:
     valid: torch.Tensor
     hops: torch.Tensor
     weight: torch.Tensor
+    valid_rows: torch.Tensor
 
 
 @njit(cache=True)
@@ -112,7 +113,7 @@ def attention_buckets(batch):
                 AttentionBucket(
                     *(
                         torch.as_tensor(a, device=batch.x.device)
-                        for a in (indices, valid, hops, weight)
+                        for a in (indices, valid, hops, weight, np.flatnonzero(valid))
                     )
                 )
             )
@@ -181,7 +182,9 @@ class HierarchyTransformer(nn.Module):
             relations = torch.cat([delta, delta.abs(), bucket.weight.log1p()[..., None]], dim=-1)
             for block in self.blocks:
                 state = block(state, relations, bucket)
-            encoded = encoded.index_copy(0, bucket.indices[bucket.valid], state[bucket.valid])
+            # Static row counts avoid CUDA synchronization during graph capture.
+            rows = bucket.valid_rows
+            encoded.index_copy_(0, bucket.indices.flatten()[rows], state.flatten(0, 1)[rows])
         return self.output_norm(encoded)
 
     def forward(self, batch):

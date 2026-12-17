@@ -1,4 +1,4 @@
-"""Replay captured hierarchy splits with the promising compiled CPU control.
+"""Compare production hierarchy splits with Python and the original dense CPU control.
 
 This diagnostic never installs a production backend. Equality of every captured
 partition and cut ratio is required before reporting the timing comparison.
@@ -53,7 +53,7 @@ def split_sums(matrix, candidates, left, right):
     return result
 
 
-def compiled_split(members, edge_weight, areas, *, min_size):
+def compiled_split(members, edge_weight, areas, *, min_size, scalar=False):
     """Keep Python's set iteration and tie order; compile only numeric reductions.
 
     Python's compensated sum and compiled additions can still differ. The
@@ -61,16 +61,25 @@ def compiled_split(members, edge_weight, areas, *, min_size):
     """
     members = np.asarray(members, dtype=np.int64)
     # ponytail: dense O(N²) scratch; use sparse rows if larger designs exhaust memory.
-    matrix = np.zeros((len(areas), len(areas)))
-    for (a, b), weight in edge_weight.items():
-        matrix[a, b] = matrix[b, a] = weight
+    if not scalar:
+        matrix = np.zeros((len(areas), len(areas)))
+        for (a, b), weight in edge_weight.items():
+            matrix[a, b] = matrix[b, a] = weight
+
+    def weight_at(i, j):
+        if scalar:
+            return clustering._edge_lookup(edge_weight, int(i), int(j))
+        return float(matrix[i, j])
+
     degree = {}
     total = 0.0
     for i in members:
         for j in members:
-            if j <= i or matrix[i, j] <= 0:
+            if j <= i:
                 continue
-            weight = float(matrix[i, j])
+            weight = weight_at(i, j)
+            if weight <= 0:
+                continue
             degree[i] = degree.get(i, 0.0) + weight
             degree[j] = degree.get(j, 0.0) + weight
             total += weight
@@ -83,8 +92,19 @@ def compiled_split(members, edge_weight, areas, *, min_size):
     right.remove(seed)
     area = float(areas[seed])
     while len(left) < len(members) - min_size and area < target:
-        candidates = np.asarray(sorted(right), dtype=np.int64)
-        sums = split_sums(matrix, candidates, np.asarray(list(left)), np.asarray(list(right)))
+        candidates = sorted(right)
+        if scalar:
+            sums = [
+                (
+                    sum(clustering._edge_lookup(edge_weight, i, j) for j in left),
+                    sum(clustering._edge_lookup(edge_weight, i, j) for j in right if i != j),
+                )
+                for i in candidates
+            ]
+        else:
+            sums = split_sums(
+                matrix, np.asarray(candidates), np.asarray(list(left)), np.asarray(list(right))
+            )
         best = None
         for node, (to_left, to_right) in zip(candidates, sums):
             penalty = abs((area + float(areas[node])) - target) / max(target, 1.0)
@@ -104,7 +124,7 @@ def compiled_split(members, edge_weight, areas, *, min_size):
     cut = 0.0
     for a in left:
         for b in right:
-            cut += float(matrix[a, b])
+            cut += weight_at(a, b)
     return left, right, float(cut / max(total, 1e-12))
 
 
@@ -148,10 +168,14 @@ def benchmark_report(name, repeats):
     )
     for members, edges, areas, minimum, expected in splits:
         row = {"members": len(members), "backends": {}}
-        for mode, function in (("python", original), ("compiled", compiled_split)):
+        for mode in ("python", "compiled", "production"):
 
             def run():
-                return function(members, edges, areas, min_size=minimum)
+                if mode == "production":
+                    return original(members, edges, areas, min_size=minimum)
+                return compiled_split(
+                    members, edges, areas, min_size=minimum, scalar=mode == "python"
+                )
 
             exact = split_equal(expected, run())
             assert exact, (name, mode, len(members))

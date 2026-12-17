@@ -1,13 +1,16 @@
 """Exact proxy scoring wrappers over patched PLC methods."""
 
 import atexit
+from functools import lru_cache
 import time
 
 import numpy as np
 import torch
 from macro_place.benchmark import Benchmark
+from macro_place.objective import compute_proxy_cost
 
 from utils import constants as const
+from placer.plc.loader import _load_plc
 from placer.plc.placement import _fast_set_placement
 from placer.scoring.congestion import _patch_plc_congestion
 from placer.scoring.density import _patch_plc_density
@@ -41,6 +44,30 @@ def _exact_proxy(placement: torch.Tensor, benchmark: Benchmark, plc) -> float:
         _exact_stats["calls"] += 1
         _exact_stats["total_s"] += time.perf_counter() - _t0
     return float(wl + 0.5 * dens + 0.5 * cong)
+
+
+def checkpoint_scores(benchmark: Benchmark, placements: list[np.ndarray]) -> list[float]:
+    """Use an independent, unpatched evaluator at the precision of the returned tensor."""
+    search = getattr(benchmark, "_cached_plc", None)
+    plc = getattr(search, "_checkpoint_plc", None)
+    if plc is not None:
+        del search._checkpoint_plc
+    else:
+        plc = _load_plc(benchmark.name, benchmark, cache=False)
+    if plc is None:
+        raise RuntimeError("unable to load the checkpoint evaluator")
+    # The scalar evaluator repeatedly looks up the same pins on the same netlist.
+    plc.soft_macro_pin_indices = set(plc.soft_macro_pin_indices)
+    plc.hard_macro_pin_indices = set(plc.hard_macro_pin_indices)
+    plc.get_ref_node_id = lru_cache(maxsize=len(plc.modules_w_pins) + 1)(plc.get_ref_node_id)
+    scores = []
+    for xy in placements:
+        cost = compute_proxy_cost(torch.from_numpy(xy.astype(np.float32)), benchmark, plc)
+        score = float(cost["proxy_cost"])
+        if not np.isfinite(score) or cost["overlap_count"]:
+            raise ValueError("invalid evaluator checkpoint")
+        scores.append(score)
+    return scores
 
 
 def exact_proxy_components(placement, benchmark: Benchmark, plc) -> dict[str, float]:

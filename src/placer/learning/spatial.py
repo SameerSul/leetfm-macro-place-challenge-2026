@@ -12,11 +12,10 @@ from utils import constants as const
 
 
 @njit(cache=True)
-def _nearest(xy, size, endpoints, moved, candidates, count, k):
+def _nearest(xy, size, endpoints, moved, candidates, count, k, order):
     """Scan rectangles with bounded storage. Equal clearances keep macro index order."""
     result = np.full((len(moved), 2, k), -1, dtype=np.int64)
     excluded = np.full(len(xy), -1, dtype=np.int64)
-    order = np.argsort(candidates)
     start = 0
     for c in range(count):
         stop = start
@@ -86,7 +85,9 @@ def neighborhoods(batch, canvas):
         raise ValueError("invalid spatial geometry or candidate indices")
     xy, size = x[:, :2] * canvas, x[:, 2:4] * canvas
     endpoints = np.stack([xy[moved], attr[:, 2:4] * canvas], axis=1)
-    ids = _nearest(xy, size, endpoints, moved, candidates, count, k)
+    # Group complete moves before JIT dispatch. A compiled argsort can split tied rows.
+    order = np.argsort(candidates, kind="stable")
+    ids = _nearest(xy, size, endpoints, moved, candidates, count, k, order)
     return torch.as_tensor(ids, device=batch.x.device)
 
 
@@ -119,13 +120,13 @@ class SpatialTransformer(HierarchyTransformer):
         self.output = nn.Linear(width, width, bias=False)
         nn.init.zeros_(self.output.weight)
 
-    def forward(self, batch, ids, shared):
-        h = self.encode(batch)
-        change, _ = spatial_attention(self, batch, h, ids, shared)
-        return score(self, batch, h, change)
+    def forward(self, batch, ids, shared, *, cuda=None):
+        h = self.encode(batch) if cuda is None else cuda.encoder.run(self.encode, batch)
+        change, _ = spatial_attention(self, batch, h, ids, shared, cuda=cuda)
+        return score(self, batch, h, change, cuda=cuda)
 
 
-def spatial_attention(model, batch, h, ids, shared=None):
+def spatial_attention(model, batch, h, ids, shared=None, *, cuda=None):
     """The frozen reference borrows projections. The learned model owns its projections."""
     learned = isinstance(model, SpatialTransformer)
     if learned and (shared is None or shared.shape != ids.shape or shared.dtype != torch.bool):
@@ -140,8 +141,13 @@ def spatial_attention(model, batch, h, ids, shared=None):
     target[:, 11:13] -= batch.move_attr[:, :2]
     shift = model.input(target).relu() - model.input(source).relu()
     endpoints = torch.stack([h[moved], h[moved] + shift], dim=1)
-    q = block.qkv(block.norm(endpoints)).chunk(3, dim=-1)[0]
-    _, key, value = block.qkv(block.norm(h)).chunk(3, dim=-1)
+    queries = block.qkv(block.norm(endpoints))
+    nodes = block.qkv(block.norm(h))
+    if cuda is not None:
+        context, weights = cuda.attention(model, batch, ids, shared, queries, nodes)
+        return F.linear(context[:, 1] - context[:, 0], block.output.weight), weights
+    q = queries.chunk(3, dim=-1)[0]
+    _, key, value = nodes.chunk(3, dim=-1)
     width = h.shape[-1] // block.heads
     q = q.unflatten(-1, (block.heads, width))
     keys = ids.clamp_min(0)
@@ -186,11 +192,16 @@ def spatial_attention(model, batch, h, ids, shared=None):
     return change, weights
 
 
-def score(model, batch, h, change):
+def score(model, batch, h, change, *, cuda=None):
     """Apply the spatial residual before pooling complete moves. Ownership stays immutable."""
-    context = mean_pool(h, batch.group, batch.num_groups)
     moves = model.move(torch.cat([h[batch.move_index] + change, batch.move_attr], dim=1))
-    moves = mean_pool(moves, batch.move_candidate, len(batch.candidate_group))
+    if cuda is None:
+        context = mean_pool(h, batch.group, batch.num_groups)
+        moves = mean_pool(moves, batch.move_candidate, len(batch.candidate_group))
+    else:
+        # Accumulate in member order so CUDA atomics cannot reorder close logits.
+        context = torch.segment_reduce(h[cuda.group_order], "mean", offsets=cuda.group_starts)
+        moves = torch.segment_reduce(moves, "mean", offsets=cuda.move_starts)
     features = torch.cat([moves, context[batch.candidate_group], batch.candidate_attr], dim=1)
     return model.head(features).squeeze(1)
 

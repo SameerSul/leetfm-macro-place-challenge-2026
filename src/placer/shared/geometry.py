@@ -2,8 +2,30 @@
 
 import numpy as np
 
+from utils.config import HAS_NUMBA, _numba_njit
 
-def hard_api_legal(positions, sizes, canvas, moved=None):
+
+def _pairs_clear(hard, sizes, lo, hi, indices, complete, centers):
+    for i in indices:
+        for j in range(i if complete else len(hard)):
+            if i == j:
+                continue
+            if (
+                lo[i, 0] < hi[j, 0]
+                and hi[i, 0] > lo[j, 0]
+                and lo[i, 1] < hi[j, 1]
+                and hi[i, 1] > lo[j, 1]
+            ):
+                return False
+            if centers and (
+                abs(hard[i, 0] - hard[j, 0]) < (sizes[i, 0] + sizes[j, 0]) * np.float32(0.5)
+                and abs(hard[i, 1] - hard[j, 1]) < (sizes[i, 1] + sizes[j, 1]) * np.float32(0.5)
+            ):
+                return False
+    return True
+
+
+def hard_api_legal(positions, sizes, canvas, moved=None, *, centers=False):
     """Match evaluator float32 boxes for complete audits or incident hard pairs."""
     hard = np.asarray(positions, dtype=np.float32)
     sizes = np.asarray(sizes, dtype=np.float32)
@@ -19,9 +41,9 @@ def hard_api_legal(positions, sizes, canvas, moved=None):
         return False
     # shortcut: incident checks require a legal baseline; use moved=None for complete audits.
     indices = np.arange(len(hard)) if moved is None else np.asarray(moved, dtype=np.int64)
-    overlap = np.all((lo[indices, None] < hi[None]) & (hi[indices, None] > lo[None]), axis=2)
-    overlap[np.arange(len(indices)), indices] = False
-    return not bool(overlap.any())
+    if moved is not None and (np.any(indices < 0) or np.any(indices >= len(hard))):
+        raise IndexError("invalid hard macro index")
+    return _pairs_clear(hard, sizes, lo, hi, indices, moved is None, centers)
 
 
 def separation_matrices(sizes: np.ndarray):
@@ -65,14 +87,19 @@ def _hard_state_is_legal(
     hard_pos: np.ndarray,
     hw: np.ndarray,
     hh: np.ndarray,
-    *,
     tolerance: float = 1.0e-9,
 ) -> bool:
     """Check hard-hard legality for a complete candidate state."""
-    dx = np.abs(hard_pos[:, None, 0] - hard_pos[None, :, 0])
-    dy = np.abs(hard_pos[:, None, 1] - hard_pos[None, :, 1])
-    separate = (dx + tolerance >= hw[:, None] + hw[None, :]) | (
-        dy + tolerance >= hh[:, None] + hh[None, :]
-    )
-    np.fill_diagonal(separate, True)
-    return bool(np.all(separate))
+    for i in range(len(hard_pos)):
+        for j in range(i):
+            if not (
+                abs(hard_pos[i, 0] - hard_pos[j, 0]) + tolerance >= hw[i] + hw[j]
+                or abs(hard_pos[i, 1] - hard_pos[j, 1]) + tolerance >= hh[i] + hh[j]
+            ):
+                return False
+    return True
+
+
+if HAS_NUMBA:
+    _pairs_clear = _numba_njit(cache=True)(_pairs_clear)
+    _hard_state_is_legal = _numba_njit(cache=True)(_hard_state_is_legal)

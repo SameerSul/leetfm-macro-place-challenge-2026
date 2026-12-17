@@ -16,6 +16,21 @@ from placer.local_search.hierarchy_quality import (
     hierarchy_vector_margins,
 )
 from placer.local_search.plateau_telemetry import log_plateau_event
+from placer.plc.placement import clamp_in_bounds
+from placer.shared.geometry import _hard_state_is_legal, hard_api_legal
+
+
+def _bound_seed_hard(hard, soft, benchmark):
+    """Correct rounded boundary contacts without quantizing the rest of the floor."""
+    n = len(hard)
+    half = benchmark.macro_sizes.numpy()[:n] / 2
+    canvas = np.array([benchmark.canvas_width, benchmark.canvas_height], dtype=np.float32)
+    centers = hard.astype(np.float32)
+    if np.all(centers - half >= 0) and np.all(centers + half <= canvas):
+        return hard
+    full = torch.from_numpy(np.vstack((hard, soft)).astype(np.float32))
+    bounded = clamp_in_bounds(full, benchmark).numpy()[:n]
+    return np.where(bounded != centers, bounded, hard)
 
 
 def _hard_placement_is_legal(
@@ -42,13 +57,7 @@ def _hard_placement_is_legal(
         hard[:, 1] > float(canvas_height) - hh + tolerance
     ):
         return False
-    dx = np.abs(hard[:, None, 0] - hard[None, :, 0])
-    dy = np.abs(hard[:, None, 1] - hard[None, :, 1])
-    separated = (dx + tolerance >= hw[:, None] + hw[None, :]) | (
-        dy + tolerance >= hh[:, None] + hh[None, :]
-    )
-    np.fill_diagonal(separated, True)
-    return bool(separated.all())
+    return _hard_state_is_legal(hard, hw, hh, tolerance=tolerance)
 
 
 def select_recursive_prototype_leaves(
@@ -195,7 +204,7 @@ def select_seed_candidate(
     """Select the lowest exact-proxy seed that satisfies the hierarchy contract."""
     if not rows:
         raise ValueError("seed portfolio is empty")
-    eligible = rows
+    eligible = [row for row in rows if row.get("hard_legal", True)]
     if component_absolute_slack is not None:
         reference = next(
             (row for row in rows if str(row["name"]) == str(component_reference_name)),
@@ -224,19 +233,10 @@ def select_seed_candidate(
             row["hierarchy_contract_reference"] = str(reference["name"])
             row["hierarchy_contract_reference_vector"] = dict(reference_vector)
             row["hierarchy_contract_limits"] = limits
-            if passed:
+            if passed and row.get("hard_legal", True):
                 eligible.append(row)
-        if not eligible:
-            reference_passed, reference_violations = hierarchy_vector_contract(
-                reference_vector,
-                limits,
-            )
-            if not reference_passed:
-                raise ValueError(
-                    "no seed candidate satisfies the component hierarchy contract; "
-                    f"reference violations: {reference_violations}"
-                )
-            eligible = [reference]
+    if not eligible:
+        raise ValueError("no hard-legal seed satisfies the hierarchy contract")
     return min(eligible, key=lambda row: (float(row["score"]), str(row["name"])))
 
 
@@ -581,6 +581,7 @@ def run_seed_portfolio(
         hard_xy = np.asarray(hard_xy, dtype=np.float64).copy()
         soft_xy = np.asarray(soft_xy, dtype=np.float64).copy()
         soft_mov_local = movable[n : n + n_soft]
+        hard_xy = _bound_seed_hard(hard_xy, soft_xy, benchmark)
         full = np.vstack([hard_xy, soft_xy]).astype(np.float64)
         score = float(exact_proxy_fn(torch.tensor(full, dtype=torch.float32), benchmark, plc))
         if do_soft_cleanup and n_soft:
@@ -612,6 +613,7 @@ def run_seed_portfolio(
         return {
             "name": name,
             "hard": hard_xy,
+            "hard_legal": hard_api_legal(hard_xy, sizes[:n], (cw, ch)),
             "soft": soft_xy,
             "score": float(score),
         }
@@ -942,7 +944,8 @@ def run_seed_portfolio(
             passed, _ = _immutable_contract_pass(recursive_hard, recursive_soft)
             if not passed:
                 logger(f"  [hier] seed {name} failed immutable contract prefilter")
-                continue
+                # Each deeper prototype freezes more leaves from this rejected parent.
+                break
             try:
                 _emit_seed_status(name, "scoring")
                 row = _score_seed(name, recursive_hard, recursive_soft, do_soft_cleanup=True)
@@ -1060,7 +1063,7 @@ def run_seed_portfolio(
             )
             if repaired is None:
                 continue
-            repaired_hard, repaired_soft, repaired_vector, fraction, attempts = repaired
+            repaired_hard, repaired_soft, _, fraction, attempts = repaired
             if fraction < float(const.HIER_SEED_CONTRACT_REPAIR_MIN_FRACTION):
                 _log_stage_timing(
                     "seed_contract_repair",
@@ -1079,6 +1082,7 @@ def run_seed_portfolio(
                 repaired_hard,
                 repaired_soft,
             )
+            repaired_vector = _repair_vector(repaired_row["hard"], repaired_row["soft"])
             repaired_row["hierarchy_vector"] = repaired_vector
             repaired_row["hierarchy_composite"] = float(repaired_vector["composite"])
             repaired_row["hierarchy_coverage"] = _hierarchy_coverage(repaired_vector)
@@ -1143,6 +1147,7 @@ def run_seed_portfolio(
                 reference=reference_name,
                 reference_kind=str(row.get("hierarchy_contract_reference_kind", "unknown")),
                 selected=bool(row["selected"]),
+                hard_legal=bool(row["hard_legal"]),
                 passed=bool(row.get("hierarchy_contract_eligible", True)),
                 score=float(row["score"]),
                 selection_objective="exact_proxy",

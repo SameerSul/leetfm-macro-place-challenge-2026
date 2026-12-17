@@ -7,14 +7,20 @@ import numpy as np
 import torch
 
 from macro_place.utils import validate_placement
+from placer.learning.cuda_ranking import cuda_ranking
 from placer.learning.hierarchy_data import ROOT, pack, propose
 from placer.learning.spatial import SpatialTransformer, architecture, rank_candidates
 from placer.local_search.cluster_tile_rearrange import _leaf_units, _tail_view
+from placer.local_search.hierarchy_quality import (
+    hierarchy_island_contract,
+    hierarchy_island_metrics,
+)
 from placer.plc.placement import clamp_in_bounds
 from placer.scoring.exact import _exact_proxy
 from placer.scoring.incremental import IncrementalScorer
 from placer.shared.geometry import hard_api_legal
 from utils import constants as const
+from utils.config import _GPU_DEVICE
 
 
 @lru_cache(maxsize=1)
@@ -37,7 +43,31 @@ def load_ranker():
     if any(not torch.isfinite(value).all() for value in model.state_dict().values()):
         raise ValueError("nonfinite transformer checkpoint weights")
     model.eval().requires_grad_(False)
-    return model.to("cuda" if torch.cuda.is_available() else "cpu"), digest, saved["train"]
+    return model.to(_GPU_DEVICE), digest, saved["train"]
+
+
+def _failed_geometry(baseline, benchmark, hierarchy, limits):
+    """Only spread and box span depend exclusively on the island's own hard members."""
+    if not limits:
+        return []
+    n = benchmark.num_hard_macros
+    metrics = hierarchy_island_metrics(
+        baseline[:n],
+        baseline[n:],
+        hierarchy.clusters,
+        hierarchy.cluster_softs,
+        benchmark.macro_sizes.numpy()[:n],
+        benchmark.canvas_width,
+        benchmark.canvas_height,
+        cluster_ids=limits,
+        diagnostics=False,
+    )
+    _, violations = hierarchy_island_contract(metrics, limits)
+    return [
+        np.asarray(hierarchy.clusters[cid], dtype=int)
+        for cid in metrics
+        if f"island_{cid}_spread" in violations or f"island_{cid}_bbox_span" in violations
+    ]
 
 
 def final_transformer_relief(
@@ -52,6 +82,7 @@ def final_transformer_relief(
     soft_region,
     model,
     fallback_seed=None,
+    island_limits=None,
 ):
     """Compare at most 16 admitted candidates from one immutable floor snapshot."""
     stats = dict(
@@ -59,6 +90,7 @@ def final_transformer_relief(
         scored=0,
         accepts=0,
         hierarchy_rejects=0,
+        unchanged_island_rejects=0,
         restored_seed=False,
         full_exact_scored=0,
         retained_indices=[],
@@ -88,6 +120,7 @@ def final_transformer_relief(
     try:
         if units:
             field = _tail_view(IncrementalScorer(plc, benchmark, baseline))["field"]
+            gpu = cuda_ranking(model)
             candidates, regions = propose(
                 hierarchy,
                 benchmark,
@@ -95,23 +128,35 @@ def final_transformer_relief(
                 np.vstack([hard_region, soft_region]),
                 field,
                 units,
+                gpu,
             )
             stats["candidates"] = len(candidates)
             if candidates:
-                batch = pack(hierarchy, benchmark, positions, regions, field, candidates)
-                scores = rank_candidates(
-                    model,
-                    batch,
-                    (benchmark.canvas_width, benchmark.canvas_height),
-                    hierarchy.location_graph,
-                )
+                if gpu is not None:
+                    order = gpu.order(
+                        model, hierarchy, benchmark, positions, regions, field, candidates
+                    )
+                else:
+                    batch = pack(hierarchy, benchmark, positions, regions, field, candidates)
+                    scores = rank_candidates(
+                        model,
+                        batch,
+                        (benchmark.canvas_width, benchmark.canvas_height),
+                        hierarchy.location_graph,
+                    )
+                    order = np.argsort(-scores, kind="stable")
                 fixed = benchmark.macro_fixed.numpy()
-                for index in np.argsort(-scores, kind="stable"):
+                failed = _failed_geometry(baseline, benchmark, hierarchy, island_limits)
+                for index in order:
                     if stats["scored"] >= const.HIER_TRANSFORMER_EXACT_K:
                         break
                     candidate = candidates[int(index)]
                     trial = baseline.copy()
                     trial[candidate.indices] = candidate.targets
+                    if any(np.array_equal(trial[ids], baseline[ids]) for ids in failed):
+                        stats["unchanged_island_rejects"] += 1
+                        stats["hierarchy_rejects"] += 1
+                        continue
                     moved = candidate.indices[candidate.indices < n]
                     if (
                         not np.array_equal(trial[fixed], baseline[fixed])
@@ -139,13 +184,11 @@ def final_transformer_relief(
             if best is not baseline or fallback_seed is None:
                 raise RuntimeError(f"transformer winner fails final legality/contract: {issues}")
             # Restore the selected seed only after all repair candidates fail.
-            from macro_place.objective import compute_overlap_metrics
-
             seed = clamp_in_bounds(
                 torch.from_numpy(np.vstack(fallback_seed).astype(np.float32)), benchmark
             )
             xy = seed.numpy()
-            valid, issues = validate_placement(seed, benchmark)
+            valid, issues = validate_placement(seed, benchmark, check_overlaps=False)
             fixed = benchmark.macro_fixed.numpy()
             if (
                 not valid
@@ -154,8 +197,8 @@ def final_transformer_relief(
                     xy[:n],
                     benchmark.macro_sizes.numpy()[:n],
                     (benchmark.canvas_width, benchmark.canvas_height),
+                    centers=True,
                 )
-                or compute_overlap_metrics(seed, benchmark)["overlap_count"]
                 or not candidate_allowed(xy[:n], xy[n:])
             ):
                 raise RuntimeError(f"no legal contract-passing seed to restore: {issues}")

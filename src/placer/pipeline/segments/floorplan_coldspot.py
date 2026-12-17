@@ -377,6 +377,7 @@ def run_coldspot_tightening(
     cold_memory = np.zeros((nr, nc), dtype=bool)
     ck_dry_rounds = 0
     ck_run_fallbacks = True
+    round_reports = []
 
     for _ in range(ck_rounds):
         if ck_deadline is not None and time.monotonic() >= ck_deadline:
@@ -411,6 +412,7 @@ def run_coldspot_tightening(
             ck_run_fallbacks = False
             break
 
+        round_start = time.perf_counter()
         generated = _coldspot_cluster_kick_candidates(
             cur_h,
             sizes[:n],
@@ -436,7 +438,10 @@ def run_coldspot_tightening(
             preferred_cluster_ids=opportunity["cluster_ids"],
             max_clusters=min(ck_opportunity_top_clusters, len(opportunity["cluster_ids"])),
         )
+        report = dict(scored=len(generated), winner_rank=None, gain=0.0)
+        round_reports.append(report)
         if not generated:
+            report["elapsed_s"] = time.perf_counter() - round_start
             ck_dry_rounds += 1
             continue
 
@@ -499,6 +504,7 @@ def run_coldspot_tightening(
                 break
 
         if accepted_record is not None:
+            report["winner_rank"] = accepted_record["candidate_rank"] + 1
             cur_h = accepted_record["hard"]
             cur_s = accepted_record["soft"]
             cur_proxy = float(accepted_record["candidate_proxy"])
@@ -515,10 +521,15 @@ def run_coldspot_tightening(
             ck_dry_rounds = 0
         else:
             ck_dry_rounds += 1
+        report["gain"] = ck_round_start - float(cur_proxy)
+        report["elapsed_s"] = time.perf_counter() - round_start
         if not _adaptive_gain(ck_round_start, float(cur_proxy)):
             ck_run_fallbacks = False
             break
 
+    fallback_start = time.perf_counter()
+    fallback_before = float(cur_proxy)
+    fallback_scored = 0
     if ck_run_fallbacks and ck_acc == 0 and (ck_deadline is None or time.monotonic() < ck_deadline):
         fallback_field = _congestion_field(ck_scorer, nr, nc)
         if fallback_field is not None:
@@ -544,6 +555,7 @@ def run_coldspot_tightening(
                 fallback_trace,
             )
             fallback_trace.update(refine_stats)
+            fallback_scored += 1
             fallback_quality = hierarchy_quality_metric_fn(fallback_h, clusters)
             fallback_proxy = float(fallback_proxy)
             fallback_valid = hard_valid_fn(fallback_h)
@@ -585,6 +597,8 @@ def run_coldspot_tightening(
                 f"proxy {base_proxy:.4f}->{cur_proxy:.4f}"
             )
 
+    direct_end = time.perf_counter()
+    direct_proxy = float(cur_proxy)
     legal, s_pos = cur_h, cur_s
     log_fn(
         f"  [hier] coldspot tightening: {ck_acc} accepts, "
@@ -659,6 +673,14 @@ def run_coldspot_tightening(
     _log_stage_timing(
         "coldspot_work",
         float(time.perf_counter() - ck_stage_t0),
+        round_reports=round_reports,
+        direct_s=direct_end - ck_stage_t0,
+        direct_gain=float(base_proxy) - direct_proxy,
+        fallback_scored=fallback_scored,
+        fallback_s=direct_end - fallback_start,
+        fallback_gain=fallback_before - direct_proxy,
+        post_micro_s=time.perf_counter() - direct_end,
+        post_micro_gain=direct_proxy - float(cur_proxy),
         accepts=int(ck_acc),
         post_micro_acc=int(post_ck_micro_acc) if "post_ck_micro_acc" in locals() else 0,
         final_quality=float(cur_quality),

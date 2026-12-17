@@ -64,18 +64,19 @@ def transaction(monkeypatch):
     monkeypatch.setattr(refinement, "_exact_proxy", exact)
     monkeypatch.setattr(const, "HIER_TRANSFORMER_EXACT_K", 2)
 
-    def run(allowed=lambda h, s: h[0, 0] >= 2, fallback_seed=None):
+    def run(allowed=lambda h, s: h[0, 0] >= 2, fallback_seed=None, limits=None):
         return refinement.final_transformer_relief(
             positions[:2].astype(np.float64),
             positions[2:].astype(np.float64),
             benchmark,
             plc,
-            SimpleNamespace(location_graph=graph),
+            SimpleNamespace(location_graph=graph, clusters={0: [0, 1]}, cluster_softs={}),
             allowed,
             model=model,
             hard_region=regions[:2],
             soft_region=regions[2:],
             fallback_seed=fallback_seed,
+            island_limits=limits,
         )
 
     return SimpleNamespace(
@@ -101,6 +102,25 @@ def test_exact_best_wins_after_protection_rejections_without_spending_quota(tran
     np.testing.assert_array_equal(hard[1], t.positions[1])
     np.testing.assert_array_equal(t.plc.positions, np.vstack([hard, soft]))
     assert len(t.synchronized) == 1
+
+
+def test_unmoved_failed_island_skips_only_impossible_trials(transaction):
+    t = transaction
+    t.candidates.insert(0, Candidate(np.array([2]), np.array([[6, 6]]), "relocate", 0))
+    limits = {0: dict(spread=0.25, bbox_span=1.0, neighbor_impurity=1.0)}
+    visited = []
+
+    def allowed(h, s):
+        visited.append(s.copy())
+        return h[0, 0] >= 5
+
+    h, _, _, _, stats = t.run(allowed, limits=limits)
+    assert stats["unchanged_island_rejects"] == 1
+    assert all(row[0, 0] == 5 for row in visited)
+    assert stats["scored"] == 1 and h[0, 0] == 6
+    # A different island moving can repair impurity.
+    limits[0].update(spread=1.0, neighbor_impurity=-0.1)
+    assert t.run(limits=limits)[-1]["unchanged_island_rejects"] == 0
 
 
 def test_no_improving_candidate_restores_original_scoring_state(transaction):

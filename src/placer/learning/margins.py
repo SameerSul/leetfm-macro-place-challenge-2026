@@ -3,15 +3,17 @@
 from time import perf_counter
 
 import numpy as np
+from numba import njit
 import torch
 
+from macro_place.utils import validate_placement
+from placer.learning.cuda_ranking import cuda_ranking
 from placer.learning.spatial import rank_candidates
 from placer.learning.hierarchy_data import pack, propose, partition_keys
 from placer.local_search.cluster_tile_rearrange import _leaf_units, _tail_view
-from placer.scoring.exact import _exact_proxy
+from placer.scoring.exact import _exact_proxy, checkpoint_scores
 from placer.scoring.incremental import IncrementalScorer
 from placer.shared.geometry import hard_api_legal
-from macro_place.utils import validate_placement
 from utils import constants as const
 
 
@@ -79,18 +81,93 @@ def search_units(hierarchy, movable, n, scorer):
     return units
 
 
-def ranked(model, hierarchy, benchmark, xy, boxes, field, units, cell, canvas):
+def ranked(model, hierarchy, benchmark, xy, boxes, field, units, cell, canvas, gpu=None):
     """Generate across the canvas but keep original margins in the learned features."""
     bounds = np.tile([0, 0, *canvas], (len(xy), 1))
-    moves, _ = propose(hierarchy, benchmark, xy, bounds, field, units)
+    moves, _ = propose(hierarchy, benchmark, xy, bounds, field, units, gpu)
     if not moves:
         return []
+    if gpu is not None:
+        order = gpu.order(model, hierarchy, benchmark, xy, boxes, field, moves, cell)
+        return [moves[i] for i in order]
     batch = pack(hierarchy, benchmark, xy, boxes, field, moves)
     scores = rank_candidates(model, batch, canvas, hierarchy.location_graph)
     cost = np.array([excess(m.targets, boxes[m.indices], cell).sum() for m in moves])
     return [
         moves[i] for i in np.argsort(const.HIER_MARGIN_LOGIT_PENALTY * cost - scores, kind="stable")
     ]
+
+
+@njit(cache=True)
+def _small_target_filter(idx, targets, xy, sizes, canvas, boxes, cell, weight, skip):
+    """Fuse bounds, stationary checks and margin costs for singles and pairs."""
+    valid = np.ones(len(targets), dtype=np.bool_)
+    penalty = np.empty(len(targets))
+    before = 0.0
+    for i in idx:
+        distance = 0.0
+        for axis in range(2):
+            x = xy[i, axis]
+            distance += max(0.0, boxes[i, axis] - x, x - boxes[i, axis + 2]) / cell[axis]
+        before += distance
+    for k in range(len(targets)):
+        after = 0.0
+        moved = False
+        for j, i in enumerate(idx):
+            distance = 0.0
+            for axis in range(2):
+                x = targets[k, j, axis]
+                half = sizes[i, axis] / 2
+                if not (half <= x <= canvas[axis] - half):
+                    valid[k] = False
+                moved |= x != xy[i, axis]
+                distance += max(0.0, boxes[i, axis] - x, x - boxes[i, axis + 2]) / cell[axis]
+            after += distance
+        if skip and not moved:
+            valid[k] = False
+        penalty[k] = weight * max(0.0, after * after - before * before)
+    return valid, penalty
+
+
+@njit(cache=True)
+def _exclude_collisions(valid, targets, i, half, hard_xy):
+    """Check the same float32 corners without allocating a target-by-macro grid."""
+    for k, (x, y) in enumerate(targets):
+        if not valid[k]:
+            continue
+        for j, (cx, cy) in enumerate(hard_xy):
+            if (
+                i != j
+                and x - half[i, 0] < cx + half[j, 0]
+                and x + half[i, 0] > cx - half[j, 0]
+                and y - half[i, 1] < cy + half[j, 1]
+                and y + half[i, 1] > cy - half[j, 1]
+            ):
+                valid[k] = False
+                break
+
+
+@njit(cache=True)
+def _exclude_group_collisions(valid, targets, indices, half, hard_xy, canvas):
+    """Check all members at their trial positions, including pairs within the unit."""
+    old = hard_xy[indices]
+    for k in range(len(targets)):
+        if not valid[k]:
+            continue
+        for j, i in enumerate(indices):
+            hard_xy[i] = targets[k, j]
+        for j, i in enumerate(indices):
+            for axis in range(2):
+                if (
+                    hard_xy[i, axis] - half[i, axis] < 0
+                    or hard_xy[i, axis] + half[i, axis] > canvas[axis]
+                ):
+                    valid[k] = False
+            _exclude_collisions(valid[k : k + 1], targets[k : k + 1, j], i, half, hard_xy)
+            if not valid[k]:
+                break
+    for j, i in enumerate(indices):
+        hard_xy[i] = old[j]
 
 
 def sweep(
@@ -102,10 +179,16 @@ def sweep(
     canvas,
     sizes,
     radius,
+    skip_stationary=False,
 ):
     """Visit disjoint sources in model order and evaluate their targets against live routing."""
     n = scorer.n_hard
-    positions = xy.copy()
+    half = sizes[:n].astype(np.float32) / 2
+    hard_xy = xy[:n].astype(np.float32)
+    api_canvas = np.asarray(canvas, dtype=np.float32)
+    use_cuda = (
+        hasattr(scorer, "trial_engine") and scorer.dens_n_cells >= const.CUDA_SWEEP_MIN_GRID_CELLS
+    )
     score = scorer.visualizer_metrics()["proxy"]
     groups = {}
     single = set()
@@ -117,18 +200,15 @@ def sweep(
     changes = []
     tested = 0
     directions = np.array([(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y])
+    offsets_hard = np.vstack([directions * r for r in (radius, radius * 0.125)])
+    offsets_soft = np.vstack([directions * r for r in (radius, radius * 0.25, radius * 3)])
     for key, proposals in groups.items():
         idx = np.asarray(key)
         if used[idx].any():
             continue
         targets = np.asarray(proposals)
         if key in single:
-            scales = (
-                (radius, radius * 0.125)
-                if idx[0] < n or len(idx) > 1
-                else (radius, radius * 0.25, radius * 3)
-            )
-            offsets = np.vstack([directions * r for r in scales])
+            offsets = offsets_hard if idx[0] < n or len(idx) > 1 else offsets_soft
             local = xy[idx] + offsets[:, None, :] * cell
             if len(idx) == 1:
                 # Approach the nearest cell boundary from both sides at API precision.
@@ -136,54 +216,98 @@ def sweep(
                 shifts = np.where(directions != 0, nearest - xy[idx] + directions * 0.002 * cell, 0)
                 local = np.vstack((local, xy[idx] + shifts[:, None, :]))
             targets = np.vstack((targets, local.astype(np.float32).astype(float)))
-        valid = np.all(
-            (targets >= sizes[idx] / 2) & (targets <= canvas - sizes[idx] / 2), axis=(1, 2)
-        )
-        outside = excess(targets, boxes[idx], cell).sum(1)
+        if len(idx) <= 2:
+            valid, penalty = _small_target_filter(
+                idx,
+                targets,
+                xy,
+                sizes,
+                canvas,
+                boxes,
+                cell,
+                const.HIER_MARGIN_WEIGHT,
+                skip_stationary and len(idx) == 1,
+            )
+        else:
+            valid = np.all(
+                (targets >= sizes[idx] / 2) & (targets <= canvas - sizes[idx] / 2), axis=(1, 2)
+            )
+            outside = excess(targets, boxes[idx], cell).sum(1)
+            penalty = const.HIER_MARGIN_WEIGHT * np.maximum(
+                0, outside**2 - excess(xy[idx], boxes[idx], cell).sum() ** 2
+            )
         hard = idx < n
         if len(idx) == 1 and hard[0]:
-            half = sizes[:n].astype(np.float32) / 2
-            hard_xy = positions[:n].astype(np.float32)
-            points = targets.astype(np.float32)
-            collision = np.all(
-                (points - half[idx] < hard_xy + half) & (points + half[idx] > hard_xy - half),
-                axis=-1,
-            )
-            collision[:, idx] = False
-            valid &= ~collision.any(axis=1)
+            _exclude_collisions(valid, targets[:, 0].astype(np.float32), idx[0], half, hard_xy)
         elif hard.any():
-            for j in np.flatnonzero(valid):
-                positions[idx] = targets[j]
-                valid[j] = hard_api_legal(positions[:n], sizes[:n], canvas, idx[hard])
-            positions[idx] = xy[idx]
+            _exclude_group_collisions(
+                valid, targets[:, hard].astype(np.float32), idx[hard], half, hard_xy, api_canvas
+            )
         if not valid.any():
             continue
         targets = targets[valid]
         tested += len(targets)
-        if len(idx) == 1 and hard[0]:
-            prep = scorer._prepare_move(int(idx[0]))
-            try:
-                scores = scorer._trial_many_at(prep, targets[:, 0])
-            finally:
-                scorer._revert_prep(prep)
-        elif len(idx) == 1:
-            prep = scorer._prepare_move_soft(int(idx[0] - n))
-            try:
-                scores = scorer._trial_many_at_soft(prep, targets[:, 0])
-            finally:
-                scorer._revert_prep_soft(prep)
-        else:
-            scores = np.array(
-                [
-                    scorer.score_move_group(idx[hard], t[hard], idx[~hard] - n, t[~hard])
-                    for t in targets
-                ]
-            )
+        penalty = penalty[valid]
+        engine = scorer.trial_engine(len(targets)) if use_cuda else None
+        pending = engine.start(scorer, idx, targets) if engine is not None else None
+        # Prepare the CPU reference while the GPU scores the committed baseline.
+        if len(idx) == 1:
+            if hard[0]:
+                prep = scorer._prepare_move(int(idx[0]))
+                trial, revert = scorer._trial_many_at, scorer._revert_prep
+            else:
+                prep = scorer._prepare_move_soft(int(idx[0] - n))
+                trial, revert = scorer._trial_many_at_soft, scorer._revert_prep_soft
+        try:
+            scores = None
+            if engine is not None:
+                scores = engine.finish(scorer, pending)
+            elif (
+                len(idx) == 1
+                and not hard[0]
+                and len(targets) >= 3
+                and hasattr(scorer, "_trial_batch")
+                and prep["struct"] is not None
+            ):
+                scores = scorer._trial_batch(
+                    prep, targets[:, 0], prep["s_module"], hard=False, shortlist=True
+                )
+            if scores is not None:
+                # Resolve near-ties and gate boundaries in the reference reduction order.
+                values = scores + penalty
+                winner = int(values.argmin())
+                best = values[winner]
+                threshold = score - 1e-6
+                if abs(best - threshold) <= 1e-10 or (
+                    best < threshold and (values <= best + 1e-10).sum() > 1
+                ):
+                    scores = None
+            if len(idx) == 1:
+                if scores is None:
+                    scores = trial(prep, targets[:, 0])
+                elif best >= threshold:
+                    if engine is not None:
+                        scorer.preserve_trial_state(prep, targets[:, 0])
+                elif not hard[0] and prep["struct"] is not None:
+                    # Patch ordering uses the exact gain. Two rows retain the batched soft reducer.
+                    first = min(winner, len(targets) - 2)
+                    scores[winner] = trial(prep, targets[first : first + 2, 0])[winner - first]
+                else:
+                    scorer.preserve_trial_state(prep, targets[:winner, 0])
+                    scores[winner] = trial(prep, targets[winner : winner + 1, 0])[0]
+                    scorer.preserve_trial_state(prep, targets[winner + 1 :, 0])
+            elif scores is None:
+                scores = scorer.score_move_group_many(idx, targets)
+            elif best < threshold:
+                t = targets[winner]
+                scores[winner] = scorer.score_move_group(
+                    idx[hard], t[hard], idx[~hard] - n, t[~hard]
+                )
+        finally:
+            if len(idx) == 1:
+                revert(prep)
         if not np.isfinite(scores).all():
             raise ValueError("nonfinite incremental scores")
-        penalty = const.HIER_MARGIN_WEIGHT * np.maximum(
-            0, outside[valid] ** 2 - excess(xy[idx], boxes[idx], cell).sum() ** 2
-        )
         costs = np.where(scores + penalty < score - 1e-6, scores + penalty, np.inf)
         j = int(costs.argmin())
         if not np.isfinite(costs[j]):
@@ -191,7 +315,8 @@ def sweep(
         target = targets[j]
         scorer.commit_move_group(idx[hard], target[hard], idx[~hard] - n, target[~hard])
         changes.append((idx, target, float(score - scores[j])))
-        positions[idx] = target
+        if hard.any():
+            hard_xy[idx[hard]] = target[hard]
         used[idx] = True
         score = scores[j]
     return changes, tested
@@ -259,9 +384,18 @@ def separate_contacts(xy, sizes, canvas, movable):
     return hard.astype(float)
 
 
-def finalize(initial, xy, benchmark, allowed, exact):
-    from macro_place.objective import compute_overlap_metrics
+def _checkpoint_legal(xy, benchmark):
+    tensor = torch.from_numpy(xy.astype(np.float32))
+    n = benchmark.num_hard_macros
+    return validate_placement(tensor, benchmark, check_overlaps=False)[0] and hard_api_legal(
+        tensor.numpy()[:n],
+        benchmark.macro_sizes.numpy()[:n],
+        (benchmark.canvas_width, benchmark.canvas_height),
+        centers=True,
+    )
 
+
+def finalize(initial, xy, benchmark, allowed, exact, *, required=True):
     n = benchmark.num_hard_macros
     movable = ~benchmark.macro_fixed.numpy()[:n] & np.any(xy[:n] != initial[:n], axis=1)
     hard = separate_contacts(
@@ -284,12 +418,9 @@ def finalize(initial, xy, benchmark, allowed, exact):
         candidate = np.vstack((hard, xy[n:]))
         if allowed(candidate) and exact(candidate) < before - 1e-6:
             best = candidate
-    tensor = torch.from_numpy(best.astype(np.float32))
-    if (
-        not allowed(best)
-        or not validate_placement(tensor, benchmark)[0]
-        or compute_overlap_metrics(tensor, benchmark)["overlap_count"]
-    ):
+    if not allowed(best) or not _checkpoint_legal(best, benchmark):
+        if not required:
+            return None, None
         raise ValueError("no legal refinement checkpoint")
     return best, exact(best)
 
@@ -332,22 +463,28 @@ def refine_margins(
     xy = initial
     score = before = exact(xy)
     history = []
+    checkpoints = []
+    gpu = cuda_ranking(model)
     initial_excess = None
     for step, radius in enumerate(const.HIER_MARGIN_RADII):
         start = perf_counter()
         hierarchy.location_graph.synchronize(xy[:n], xy[n:])
         if step:
             exact(xy)
-        scorer = IncrementalScorer(plc, benchmark, xy.astype(np.float32))
+        fresh = IncrementalScorer(plc, benchmark, xy.astype(np.float32))
+        if step and hasattr(fresh, "take_routing_tables"):
+            fresh.take_routing_tables(scorer)
+        scorer = fresh
         if step == 0:
             units = search_units(hierarchy, ~fixed, n, scorer)
         field = _tail_view(scorer)["field"]
         cell = canvas / field.shape[::-1]
         if initial_excess is None:
             initial_excess = excess(initial, boxes, cell)
-        moves = ranked(model, hierarchy, benchmark, xy, boxes, field, units, cell, canvas)
+        moves = ranked(model, hierarchy, benchmark, xy, boxes, field, units, cell, canvas, gpu)
         ranked_at = perf_counter()
-        changes, tested = sweep(scorer, xy, moves, boxes, cell, canvas, sizes, radius)
+        late = step >= len(const.HIER_MARGIN_RADII) - 2
+        changes, tested = sweep(scorer, xy, moves, boxes, cell, canvas, sizes, radius, late)
         scored_at = perf_counter()
         centers = xy.copy()
         for cid, members in hierarchy.cluster_softs.items():
@@ -357,10 +494,15 @@ def refine_margins(
                 ].mean(axis=0)
         xy, score, kept = retain(xy, changes, n, allowed, exact, score, centers)
         contacts = 0
-        if step + 1 == len(const.HIER_MARGIN_RADII):
-            corrected, score = finalize(initial, xy, benchmark, allowed, exact)
-            contacts = int(np.any(corrected != xy, axis=1).sum())
-            xy = corrected
+        final = step + 1 == len(const.HIER_MARGIN_RADII)
+        if final or step + 1 in const.HIER_MARGIN_CHECKPOINTS:
+            # Contact corrections are local to the checkpoint. Later sweeps use the live floor.
+            corrected, value = finalize(initial, xy, benchmark, allowed, exact, required=False)
+            if corrected is not None:
+                contacts = int(np.any(corrected != xy, axis=1).sum())
+                checkpoints.append((step + 1, corrected, value))
+                if final:
+                    xy, score = corrected, value
         outside = excess(xy, boxes, cell)
         row = dict(
             step=step,
@@ -369,6 +511,8 @@ def refine_margins(
             corrected=contacts,
             ranked=len(moves),
             tested=tested,
+            cuda_ranking=gpu is not None,
+            cuda_trials=getattr(scorer, "cuda_trials_scored", 0),
             proposed=len(changes),
             retained=kept,
             predicted=sum(c[2] for c in changes),
@@ -381,6 +525,22 @@ def refine_margins(
             audit_s=perf_counter() - scored_at,
         )
         history.append(row)
+    selection_start = perf_counter()
+    if _checkpoint_legal(initial, benchmark):
+        checkpoints.insert(0, (0, initial, before))
+    if not checkpoints:
+        raise ValueError("no legal refinement checkpoint")
+    costs = checkpoint_scores(benchmark, [pos for _, pos, _ in checkpoints])
+    winner = 0
+    for i, cost in enumerate(costs):
+        if cost < costs[winner] - 1e-6:
+            winner = i
+    selected, xy, score = checkpoints[winner]
+    history[-1].update(
+        checkpoint_scores={str(c[0]): cost for c, cost in zip(checkpoints, costs)},
+        selected_sweep=selected,
+        checkpoint_s=perf_counter() - selection_start,
+    )
     xy = xy.astype(np.float32).astype(float)
     verified = exact(xy)
     if not allowed(xy) or abs(verified - score) > 1e-7 or verified > before:

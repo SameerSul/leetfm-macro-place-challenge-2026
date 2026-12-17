@@ -26,9 +26,44 @@ HIERARCHY_ISLAND_METRICS = (
 )
 
 
+def island_metric_cache(clusters, hard_sizes, canvas_width, canvas_height):
+    """Reuse one hard-only measurement within a single placement phase."""
+    previous = result = None
+
+    def measure(hard_xy, cluster_ids=None):
+        nonlocal previous, result
+        hard = np.asarray(hard_xy, dtype=np.float64)
+        selected = None if cluster_ids is None else tuple(cluster_ids)
+        # Trials mutate coordinates and ownership in place, including temporary transfers.
+        key = (
+            hard.shape,
+            hard.tobytes(),
+            hard_sizes.shape,
+            hard_sizes.tobytes(),
+            tuple((cid, tuple(ids)) for cid, ids in clusters.items()),
+            selected,
+        )
+        if key != previous:
+            result = hierarchy_island_metrics(
+                hard,
+                None,
+                clusters,
+                None,
+                hard_sizes,
+                canvas_width,
+                canvas_height,
+                cluster_ids=selected,
+                diagnostics=False,
+            )
+            previous = key
+        return result
+
+    return measure
+
+
 def hierarchy_island_metrics(
     hard_xy: np.ndarray,
-    soft_xy: np.ndarray,
+    soft_xy: np.ndarray | None,
     clusters: Mapping[int, Sequence[int]],
     cluster_softs: Mapping[int, Sequence[int]] | None,
     hard_sizes: np.ndarray,
@@ -46,7 +81,7 @@ def hierarchy_island_metrics(
     Candidate gates can omit reporting-only metrics with ``diagnostics=False``.
     """
     hard = np.asarray(hard_xy, dtype=np.float64)
-    soft = np.asarray(soft_xy, dtype=np.float64)
+    soft = np.asarray(soft_xy, dtype=np.float64) if diagnostics else None
     sizes = np.asarray(hard_sizes, dtype=np.float64)
     diag = max(float(np.hypot(canvas_width, canvas_height)), 1.0e-12)
     labels = np.full(hard.shape[0], -1, dtype=np.int64)
@@ -274,12 +309,18 @@ def _edge_values(edge) -> tuple[int, int, float]:
 
 
 def _point_segment_distance(point: np.ndarray, start: np.ndarray, end: np.ndarray) -> float:
-    delta = end - start
-    denom = float(np.dot(delta, delta))
-    if denom <= 1.0e-18:
-        return float(np.linalg.norm(point - start))
-    t = float(np.clip(np.dot(point - start, delta) / denom, 0.0, 1.0))
-    return float(np.linalg.norm(point - (start + t * delta)))
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    denom = dx * dx + dy * dy
+    px, py = point[0] - start[0], point[1] - start[1]
+    if denom > 1.0e-18:
+        t = min(1.0, max(0.0, (px * dx + py * dy) / denom))
+        px = point[0] - (start[0] + t * dx)
+        py = point[1] - (start[1] + t * dy)
+    return np.sqrt(px * px + py * py)
+
+
+if HAS_NUMBA:
+    _point_segment_distance = _numba_njit(cache=True)(_point_segment_distance)
 
 
 def _neighbor_impurity_reference(
@@ -447,11 +488,10 @@ def hierarchy_quality_vector(
         cid = int(cid_raw)
         if cid not in centroids:
             continue
-        for full_index in np.asarray(full_indices, dtype=np.int64).reshape(-1):
-            soft_index = int(full_index) - n_hard
-            if 0 <= soft_index < soft.shape[0]:
-                owned_terms.append(float(np.linalg.norm(soft[soft_index] - centroids[cid])) / diag)
-                owned_soft_indices.append(soft_index)
+        indices = np.asarray(full_indices, dtype=np.int64).reshape(-1) - n_hard
+        indices = indices[(indices >= 0) & (indices < len(soft))]
+        owned_terms.extend(np.linalg.norm(soft[indices] - centroids[cid], axis=1) / diag)
+        owned_soft_indices.extend(indices)
     owned_soft_distance = float(np.mean(owned_terms)) if owned_terms else 0.0
     owned_soft_unique = int(len(np.unique(np.asarray(owned_soft_indices, dtype=np.int64))))
 

@@ -5,9 +5,11 @@ from collections.abc import Mapping
 import numpy as np
 from macro_place.benchmark import Benchmark
 
+from utils import constants as const
 from utils.config import HAS_NUMBA, _numba_njit
 from placer.plc.placement import _ensure_pos_cache, _fast_set_placement
 from placer.routing.apply import (
+    _apply_macro_routing,
     _apply_macro_routing_subset,
     _apply_net_routing_struct,
     _apply_net_routing_subset,
@@ -18,7 +20,11 @@ from placer.scoring.density import _build_density_cache, _vectorized_get_grid_ce
 from placer.scoring.wirelength import _build_wl_cache
 
 if HAS_NUMBA:
-    from placer.routing.apply import _apply_3pin_routing_vec_jit, _apply_route_struct_prepared_jit
+    from placer.routing.apply import (
+        _apply_3pin_routing_vec_jit,
+        _apply_pair_macro_blockage_jit,
+        _apply_route_struct_prepared_jit,
+    )
 
     @_numba_njit(cache=True, fastmath=False, inline="always")
     def _global_pin_gcell_jit(
@@ -35,8 +41,10 @@ if HAS_NUMBA:
     ):
         """Return one global pin's clipped routing cell."""
         module = unique_ref[ref_inv[pin]]
-        col = int((pos_cache[module, 0] + x_off[pin]) / grid_w)
-        row = int((pos_cache[module, 1] + y_off[pin]) / grid_h)
+        x = pos_cache[module, 0] + x_off[pin]
+        y = pos_cache[module, 1] + y_off[pin]
+        col = int(x / grid_w)
+        row = int(y / grid_h)
         if col < 0:
             col = 0
         elif col >= grid_col:
@@ -45,7 +53,7 @@ if HAS_NUMBA:
             row = 0
         elif row >= grid_row:
             row = grid_row - 1
-        return row * grid_col + col
+        return row * grid_col + col, x, y
 
     @_numba_njit(cache=True, fastmath=False)
     def _pack_pair_net_unions_jit(
@@ -126,6 +134,7 @@ if HAS_NUMBA:
         x_off,
         y_off,
         weight_mult,
+        per_net_hpwl,
         unique_sinks,
         three_g0,
         three_g1,
@@ -137,6 +146,7 @@ if HAS_NUMBA:
         grid_col,
     ):
         """Route selected global nets without constructing pair-specific topology."""
+        delta = 0.0
         min_row = grid_row
         max_row = -1
         min_col = grid_col
@@ -146,8 +156,10 @@ if HAS_NUMBA:
             net = touched[touched_idx]
             start = net_starts[net]
             length = net_lengths[net]
+            min_x = min_y = np.inf
+            max_x = max_y = -np.inf
             for pin_offset in range(length):
-                cell = _global_pin_gcell_jit(
+                cell, x, y = _global_pin_gcell_jit(
                     start + pin_offset,
                     pos_cache,
                     ref_inv,
@@ -159,6 +171,9 @@ if HAS_NUMBA:
                     grid_row,
                     grid_col,
                 )
+                if weight_mult > 0:
+                    min_x, max_x = min(min_x, x), max(max_x, x)
+                    min_y, max_y = min(min_y, y), max(max_y, y)
                 pin_gcell[packed_pin] = cell
                 packed_pin += 1
                 row = cell // grid_col
@@ -171,6 +186,10 @@ if HAS_NUMBA:
                     min_col = col
                 if col > max_col:
                     max_col = col
+
+            if weight_mult > 0 and length:
+                hpwl = (max_x - min_x) + (max_y - min_y)
+                delta += (hpwl - per_net_hpwl[net]) * net_weights[net]
 
         # Preserve the reference accumulation order: every two-pin net first,
         # followed by every three-pin net, then every high-fanout net.
@@ -273,12 +292,10 @@ if HAS_NUMBA:
                 three_weights[:n_three],
                 grid_col,
             )
-        return min_row, max_row, min_col, max_col
+        return min_row, max_row, min_col, max_col, delta
 
     @_numba_njit(cache=True, fastmath=False)
-    def _hpwl_subset_jit(
-        net_indices, net_starts, net_lengths, ref_inv, x_off, y_off, node_x, node_y
-    ):
+    def _hpwl_subset_jit(net_indices, net_starts, net_lengths, refs, x_off, y_off, positions):
         """Compute HPWL for selected nets with numba."""
         n = net_indices.shape[0]
         out = np.empty(n, dtype=np.float64)
@@ -289,16 +306,16 @@ if HAS_NUMBA:
             if L == 0:
                 out[k] = 0.0
                 continue
-            px = node_x[ref_inv[s]] + x_off[s]
-            py = node_y[ref_inv[s]] + y_off[s]
+            px = positions[refs[s], 0] + x_off[s]
+            py = positions[refs[s], 1] + y_off[s]
             minx = px
             maxx = px
             miny = py
             maxy = py
             for j in range(1, L):
                 p = s + j
-                qx = node_x[ref_inv[p]] + x_off[p]
-                qy = node_y[ref_inv[p]] + y_off[p]
+                qx = positions[refs[p], 0] + x_off[p]
+                qy = positions[refs[p], 1] + y_off[p]
                 if qx < minx:
                     minx = qx
                 if qx > maxx:
@@ -331,6 +348,33 @@ if HAS_NUMBA:
                 area[i] = oy * ox
                 i += 1
         return flat, area
+
+    @_numba_njit(cache=True, fastmath=False)
+    def _trial_occupancy_roundoff(grid, targets, hw, hh, gw, gh, cols, rows, trials=None):
+        """Preserve scalar trial add/subtract rounding for later exact ties."""
+        for k, (x, y) in enumerate(targets):
+            if trials is not None:
+                trials[k] = grid
+            if x + hw < 0 or y + hh < 0 or x - hw >= cols * gw or y - hh >= rows * gh:
+                continue
+            cells, area = _macro_occ_jit(
+                max(0, int(np.floor((y - hh) / gh))),
+                max(0, int(np.floor((x - hw) / gw))),
+                min(rows - 1, int(np.floor((y + hh) / gh))),
+                min(cols - 1, int(np.floor((x + hw) / gw))),
+                x - hw,
+                x + hw,
+                y - hh,
+                y + hh,
+                gw,
+                gh,
+                cols,
+            )
+            for j, cell in enumerate(cells):
+                occupied = grid[cell] + area[j]
+                if trials is not None:
+                    trials[k, cell] = occupied
+                grid[cell] = occupied - area[j]
 
     @_numba_njit(cache=True, fastmath=False)
     def _resmooth_h_cols_jit(
@@ -379,9 +423,9 @@ if HAS_NUMBA:
                 smoothed[r, c] = prefix[window_hi[c] + 1] - prefix[window_lo[c]]
 
     @_numba_njit(cache=True, fastmath=False)
-    def _batch_soft_route_grids_jit(
+    def _batch_route_grids_jit(
         xy,
-        module,
+        modules,
         pos_cache,
         base_h,
         base_v,
@@ -408,16 +452,20 @@ if HAS_NUMBA:
         grid_h,
         grid_row,
         grid_col,
+        wl_data,
+        hpwl,
     ):
-        """Build trial routing grids for a batch of soft-macro targets."""
-        old_x = pos_cache[module, 0]
-        old_y = pos_cache[module, 1]
+        """Route each complete target against the same prepared floor."""
+        original = pos_cache[modules]
         for batch_idx in range(xy.shape[0]):
             for cell in range(base_h.shape[0]):
                 out_h[batch_idx, cell] = base_h[cell]
                 out_v[batch_idx, cell] = base_v[cell]
-            pos_cache[module, 0] = xy[batch_idx, 0]
-            pos_cache[module, 1] = xy[batch_idx, 1]
+            for j, module in enumerate(modules):
+                pos_cache[module, 0] = xy[batch_idx, j, 0]
+                pos_cache[module, 1] = xy[batch_idx, j, 1]
+            if hpwl.shape[1]:
+                hpwl[batch_idx] = _hpwl_subset_jit(*wl_data)
             bbox = _apply_route_struct_prepared_jit(
                 out_h[batch_idx],
                 out_v[batch_idx],
@@ -448,11 +496,12 @@ if HAS_NUMBA:
             bboxes[batch_idx, 1] = bbox[1]
             bboxes[batch_idx, 2] = bbox[2]
             bboxes[batch_idx, 3] = bbox[3]
-        pos_cache[module, 0] = old_x
-        pos_cache[module, 1] = old_y
+        for j, module in enumerate(modules):
+            pos_cache[module, 0] = original[j, 0]
+            pos_cache[module, 1] = original[j, 1]
 
     @_numba_njit(cache=True, fastmath=False)
-    def _batch_soft_swap_route_grids_jit(
+    def _batch_swap_routes_jit(
         a_module,
         b_modules,
         a_xy,
@@ -481,8 +530,12 @@ if HAS_NUMBA:
         grid_h,
         grid_row,
         grid_col,
+        per_net_hpwl,
+        total_wl_raw,
+        normalizer,
+        wirelength,
     ):
-        """Build swap routing grids directly from the global net topology."""
+        """Route swaps and accumulate HPWL in the same pass over moved pins."""
         pin_gcell = np.empty(x_off.shape[0], dtype=np.int64)
         for batch_idx in range(b_modules.shape[0]):
             for cell in range(base_h.shape[0]):
@@ -505,6 +558,7 @@ if HAS_NUMBA:
                 x_off,
                 y_off,
                 -1.0,
+                per_net_hpwl,
                 unique_sinks,
                 three_g0,
                 three_g1,
@@ -537,6 +591,7 @@ if HAS_NUMBA:
                 x_off,
                 y_off,
                 1.0,
+                per_net_hpwl,
                 unique_sinks,
                 three_g0,
                 three_g1,
@@ -552,163 +607,11 @@ if HAS_NUMBA:
             pos_cache[b_module, 0] = old_b_x
             pos_cache[b_module, 1] = old_b_y
 
+            wirelength[batch_idx] = (total_wl_raw + bbox_new[4]) / normalizer
             bboxes[batch_idx, 0] = min(bbox_old[0], bbox_new[0])
             bboxes[batch_idx, 1] = max(bbox_old[1], bbox_new[1])
             bboxes[batch_idx, 2] = min(bbox_old[2], bbox_new[2])
             bboxes[batch_idx, 3] = max(bbox_old[3], bbox_new[3])
-
-    @_numba_njit(cache=True, fastmath=False)
-    def _apply_pair_macro_blockage_jit(
-        v_grid,
-        h_grid,
-        a_x,
-        a_y,
-        a_half_w,
-        a_half_h,
-        b_x,
-        b_y,
-        b_half_w,
-        b_half_h,
-        has_b,
-        weight,
-        grid_w,
-        grid_h,
-        grid_row,
-        grid_col,
-        valloc,
-        halloc,
-    ):
-        """Apply one or two hard-macro blockage rectangles in reference order."""
-        tol = 1.0e-5
-
-        # Match routing.apply._apply_macro_routing_scatter_jit: all overlap
-        # contributions precede the top-row and right-column corrections.
-        for macro_idx in range(2):
-            if macro_idx == 1 and not has_b:
-                break
-            if macro_idx == 0:
-                cx = a_x
-                cy = a_y
-                half_w = a_half_w
-                half_h = a_half_h
-            else:
-                cx = b_x
-                cy = b_y
-                half_w = b_half_w
-                half_h = b_half_h
-            x_min = cx - half_w
-            x_max = cx + half_w
-            y_min = cy - half_h
-            y_max = cy + half_h
-            bl_col = int(np.floor(x_min / grid_w))
-            bl_row = int(np.floor(y_min / grid_h))
-            ur_col = int(np.floor(x_max / grid_w))
-            ur_row = int(np.floor(y_max / grid_h))
-            if ur_row < 0 or ur_col < 0 or bl_row >= grid_row or bl_col >= grid_col:
-                continue
-            bl_col = min(max(bl_col, 0), grid_col - 1)
-            bl_row = min(max(bl_row, 0), grid_row - 1)
-            ur_col = min(max(ur_col, 0), grid_col - 1)
-            ur_row = min(max(ur_row, 0), grid_row - 1)
-            for row in range(bl_row, ur_row + 1):
-                cell_y_min = grid_h * row
-                cell_y_max = grid_h * (row + 1)
-                y_dist = min(cell_y_max, y_max) - max(cell_y_min, y_min)
-                if y_dist < 0.0:
-                    y_dist = 0.0
-                base = row * grid_col
-                for col in range(bl_col, ur_col + 1):
-                    cell_x_min = grid_w * col
-                    cell_x_max = grid_w * (col + 1)
-                    x_dist = min(cell_x_max, x_max) - max(cell_x_min, x_min)
-                    if x_dist < 0.0:
-                        x_dist = 0.0
-                    cell = base + col
-                    v_grid[cell] += x_dist * valloc * weight
-                    h_grid[cell] += y_dist * halloc * weight
-
-        for macro_idx in range(2):
-            if macro_idx == 1 and not has_b:
-                break
-            if macro_idx == 0:
-                cx = a_x
-                cy = a_y
-                half_w = a_half_w
-                half_h = a_half_h
-            else:
-                cx = b_x
-                cy = b_y
-                half_w = b_half_w
-                half_h = b_half_h
-            x_min = cx - half_w
-            x_max = cx + half_w
-            y_min = cy - half_h
-            y_max = cy + half_h
-            bl_col = int(np.floor(x_min / grid_w))
-            bl_row = int(np.floor(y_min / grid_h))
-            ur_col = int(np.floor(x_max / grid_w))
-            ur_row = int(np.floor(y_max / grid_h))
-            if ur_row < 0 or ur_col < 0 or bl_row >= grid_row or bl_col >= grid_col:
-                continue
-            bl_col = min(max(bl_col, 0), grid_col - 1)
-            bl_row = min(max(bl_row, 0), grid_row - 1)
-            ur_col = min(max(ur_col, 0), grid_col - 1)
-            ur_row = min(max(ur_row, 0), grid_row - 1)
-            if ur_row == bl_row:
-                continue
-            bottom_partial = abs((grid_h * (bl_row + 1) - y_min) - grid_h) > tol
-            top_partial = abs((y_max - grid_h * ur_row) - grid_h) > tol
-            if not (bottom_partial or top_partial):
-                continue
-            base = ur_row * grid_col
-            for col in range(bl_col, ur_col + 1):
-                cell_x_min = grid_w * col
-                cell_x_max = grid_w * (col + 1)
-                x_dist = min(cell_x_max, x_max) - max(cell_x_min, x_min)
-                if x_dist < 0.0:
-                    x_dist = 0.0
-                v_grid[base + col] -= x_dist * valloc * weight
-
-        for macro_idx in range(2):
-            if macro_idx == 1 and not has_b:
-                break
-            if macro_idx == 0:
-                cx = a_x
-                cy = a_y
-                half_w = a_half_w
-                half_h = a_half_h
-            else:
-                cx = b_x
-                cy = b_y
-                half_w = b_half_w
-                half_h = b_half_h
-            x_min = cx - half_w
-            x_max = cx + half_w
-            y_min = cy - half_h
-            y_max = cy + half_h
-            bl_col = int(np.floor(x_min / grid_w))
-            bl_row = int(np.floor(y_min / grid_h))
-            ur_col = int(np.floor(x_max / grid_w))
-            ur_row = int(np.floor(y_max / grid_h))
-            if ur_row < 0 or ur_col < 0 or bl_row >= grid_row or bl_col >= grid_col:
-                continue
-            bl_col = min(max(bl_col, 0), grid_col - 1)
-            bl_row = min(max(bl_row, 0), grid_row - 1)
-            ur_col = min(max(ur_col, 0), grid_col - 1)
-            ur_row = min(max(ur_row, 0), grid_row - 1)
-            if ur_col == bl_col:
-                continue
-            left_partial = abs((grid_w * (bl_col + 1) - x_min) - grid_w) > tol
-            right_partial = abs((x_max - grid_w * ur_col) - grid_w) > tol
-            if not (left_partial or right_partial):
-                continue
-            for row in range(bl_row, ur_row + 1):
-                cell_y_min = grid_h * row
-                cell_y_max = grid_h * (row + 1)
-                y_dist = min(cell_y_max, y_max) - max(cell_y_min, y_min)
-                if y_dist < 0.0:
-                    y_dist = 0.0
-                h_grid[row * grid_col + ur_col] -= y_dist * halloc * weight
 
     @_numba_njit(cache=True, fastmath=False)
     def _batch_hard_swap_macro_grids_jit(
@@ -777,14 +680,12 @@ if HAS_NUMBA:
             )
 
     @_numba_njit(cache=True, fastmath=False)
-    def _batch_soft_congestion_costs_inplace_jit(
+    def _batch_smoothed_routes_jit(
         raw_h,
         raw_v,
         bboxes,
         base_h_values,
         base_v_values,
-        h_macro,
-        v_macro,
         h_capacity,
         v_capacity,
         h_window_lo,
@@ -799,84 +700,92 @@ if HAS_NUMBA:
         prefix_h,
         prefix_v,
         packed,
-        out,
+        h_blockage,
+        v_blockage,
     ):
-        """Overwrite raw route rows with values and reduce the exact top tail."""
+        """Reuse smoothed routes and fixed blockage outside touched strips."""
         n_cells = grid_row * grid_col
-        n_values = 2 * n_cells
-        top_count = int(n_values * 0.05)
-        for batch_idx in range(raw_h.shape[0]):
-            r_lo = bboxes[batch_idx, 0]
-            r_hi = bboxes[batch_idx, 1]
-            c_lo = bboxes[batch_idx, 2]
-            c_hi = bboxes[batch_idx, 3]
-
-            for col in range(grid_col):
-                if c_lo <= col <= c_hi:
-                    if smooth_range > 0:
-                        prefix_h[0] = 0.0
-                        for row in range(grid_row):
-                            cell = row * grid_col + col
-                            value = raw_h[batch_idx, cell] / h_capacity
-                            prefix_h[row + 1] = prefix_h[row] + value / h_window_count[row]
-                        for row in range(grid_row):
-                            cell = row * grid_col + col
-                            smoothed = prefix_h[h_window_hi[row] + 1] - prefix_h[h_window_lo[row]]
-                            raw_h[batch_idx, cell] = smoothed + h_macro[cell] / h_capacity
-                    else:
-                        for row in range(grid_row):
-                            cell = row * grid_col + col
-                            raw_h[batch_idx, cell] = (
-                                raw_h[batch_idx, cell] + h_macro[cell]
-                            ) / h_capacity
+        if h_blockage is not None:
+            base_h_values = base_h_values + h_blockage
+            base_v_values = base_v_values + v_blockage
+        for batch_idx, (r_lo, r_hi, c_lo, c_hi) in enumerate(bboxes):
+            v = packed[batch_idx, :n_cells]
+            h = packed[batch_idx, n_cells:]
+            v[:] = base_v_values
+            h[:] = base_h_values
+            for col in range(c_lo, c_hi + 1):
+                if smooth_range > 0:
+                    prefix_h[0] = 0.0
+                    for row in range(grid_row):
+                        cell = row * grid_col + col
+                        value = raw_h[batch_idx, cell] / h_capacity
+                        prefix_h[row + 1] = prefix_h[row] + value / h_window_count[row]
+                    for row in range(grid_row):
+                        cell = row * grid_col + col
+                        smoothed = prefix_h[h_window_hi[row] + 1] - prefix_h[h_window_lo[row]]
+                        h[cell] = smoothed + (h_blockage[cell] if h_blockage is not None else 0.0)
                 else:
                     for row in range(grid_row):
                         cell = row * grid_col + col
-                        raw_h[batch_idx, cell] = base_h_values[cell] + h_macro[cell] / h_capacity
+                        h[cell] = raw_h[batch_idx, cell] / h_capacity + (
+                            h_blockage[cell] if h_blockage is not None else 0.0
+                        )
 
-            for row in range(grid_row):
+            for row in range(r_lo, r_hi + 1):
                 base = row * grid_col
-                if r_lo <= row <= r_hi:
-                    if smooth_range > 0:
-                        prefix_v[0] = 0.0
-                        for col in range(grid_col):
-                            cell = base + col
-                            value = raw_v[batch_idx, cell] / v_capacity
-                            prefix_v[col + 1] = prefix_v[col] + value / v_window_count[col]
-                        for col in range(grid_col):
-                            cell = base + col
-                            smoothed = prefix_v[v_window_hi[col] + 1] - prefix_v[v_window_lo[col]]
-                            raw_v[batch_idx, cell] = smoothed + v_macro[cell] / v_capacity
-                    else:
-                        for col in range(grid_col):
-                            cell = base + col
-                            raw_v[batch_idx, cell] = (
-                                raw_v[batch_idx, cell] + v_macro[cell]
-                            ) / v_capacity
+                if smooth_range > 0:
+                    prefix_v[0] = 0.0
+                    for col in range(grid_col):
+                        cell = base + col
+                        value = raw_v[batch_idx, cell] / v_capacity
+                        prefix_v[col + 1] = prefix_v[col] + value / v_window_count[col]
+                    for col in range(grid_col):
+                        cell = base + col
+                        smoothed = prefix_v[v_window_hi[col] + 1] - prefix_v[v_window_lo[col]]
+                        v[cell] = smoothed + (v_blockage[cell] if v_blockage is not None else 0.0)
                 else:
                     for col in range(grid_col):
                         cell = base + col
-                        raw_v[batch_idx, cell] = base_v_values[cell] + v_macro[cell] / v_capacity
+                        v[cell] = raw_v[batch_idx, cell] / v_capacity + (
+                            v_blockage[cell] if v_blockage is not None else 0.0
+                        )
 
-            for cell in range(n_cells):
-                packed[cell] = raw_v[batch_idx, cell]
-                packed[n_cells + cell] = raw_h[batch_idx, cell]
-            if top_count == 0:
-                maximum = packed[0]
-                for index in range(1, n_values):
-                    if packed[index] > maximum:
-                        maximum = packed[index]
-                out[batch_idx] = maximum
-            else:
-                partitioned = np.partition(packed[:n_values], n_values - top_count)
-                top_sum = 0.0
-                compensation = 0.0
-                for index in range(n_values - top_count, n_values):
-                    value = partitioned[index] - compensation
-                    updated = top_sum + value
-                    compensation = (updated - top_sum) - value
-                    top_sum = updated
-                out[batch_idx] = top_sum / top_count
+    @_numba_njit(cache=True)
+    def _compensated_tail_mean(values):
+        out = np.empty(len(values))
+        for i, row in enumerate(values):
+            total = compensation = 0.0
+            for x in row:
+                value = x - compensation
+                updated = total + value
+                compensation = (updated - total) - value
+                total = updated
+            out[i] = total / len(row)
+        return out
+
+    @_numba_njit(cache=True)
+    def _batch_blockage(xy, half, h, v, gw, gh, rows, cols, va, ha):
+        for k in range(len(xy)):
+            _apply_pair_macro_blockage_jit(
+                v[k],
+                h[k],
+                xy[k, 0],
+                xy[k, 1],
+                half[0],
+                half[1],
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                False,
+                1.0,
+                gw,
+                gh,
+                rows,
+                cols,
+                va,
+                ha,
+            )
 
     @_numba_njit(cache=True, fastmath=False, inline="always")
     def _mark_sparse_cell_jit(mark, touched_cells, touched_count, cell):
@@ -1079,67 +988,6 @@ if HAS_NUMBA:
                         if pin_module_idx == module
                         else pos_cache[pin_module_idx, 1]
                     ) + y_off[pin]
-                    if pin_x < min_x:
-                        min_x = pin_x
-                    if pin_x > max_x:
-                        max_x = pin_x
-                    if pin_y < min_y:
-                        min_y = pin_y
-                    if pin_y > max_y:
-                        max_y = pin_y
-                hpwl = (max_x - min_x) + (max_y - min_y)
-                delta += (hpwl - per_net_hpwl[net]) * net_weights[net]
-            out[batch_idx] = (total_wl_raw + delta) / normalizer
-
-    @_numba_njit(cache=True, fastmath=False)
-    def _batch_soft_swap_wirelength_jit(
-        a_module,
-        b_modules,
-        a_xy,
-        b_xy,
-        touched_offsets,
-        touched,
-        net_starts,
-        net_lengths,
-        ref_inv,
-        unique_ref,
-        x_off,
-        y_off,
-        pos_cache,
-        per_net_hpwl,
-        net_weights,
-        total_wl_raw,
-        normalizer,
-        out,
-    ):
-        """Compute touched-net HPWL for a batch of soft-soft swaps."""
-        for batch_idx in range(b_modules.shape[0]):
-            b_module = b_modules[batch_idx]
-            delta = 0.0
-            for touched_idx in range(touched_offsets[batch_idx], touched_offsets[batch_idx + 1]):
-                net = touched[touched_idx]
-                start = net_starts[net]
-                length = net_lengths[net]
-                if length == 0:
-                    continue
-                min_x = np.inf
-                max_x = -np.inf
-                min_y = np.inf
-                max_y = -np.inf
-                for pin_offset in range(length):
-                    pin = start + pin_offset
-                    pin_module_idx = unique_ref[ref_inv[pin]]
-                    if pin_module_idx == a_module:
-                        center_x = b_xy[batch_idx, 0]
-                        center_y = b_xy[batch_idx, 1]
-                    elif pin_module_idx == b_module:
-                        center_x = a_xy[0]
-                        center_y = a_xy[1]
-                    else:
-                        center_x = pos_cache[pin_module_idx, 0]
-                        center_y = pos_cache[pin_module_idx, 1]
-                    pin_x = center_x + x_off[pin]
-                    pin_y = center_y + y_off[pin]
                     if pin_x < min_x:
                         min_x = pin_x
                     if pin_x > max_x:
@@ -1456,8 +1304,55 @@ if HAS_NUMBA:
                     out[batch_idx, row * grid_col + col] += overlap_x * overlap_y
 
     @_numba_njit(cache=True, fastmath=False)
+    def _sparse_soft_density_jit(
+        xy,
+        half_w,
+        half_h,
+        base,
+        gw,
+        gh,
+        rows,
+        cols,
+        count,
+        area,
+        mark,
+        values,
+        touched,
+        packed,
+        out,
+    ):
+        """Score just baseline tail cells and new contenders for the sweep preview."""
+        if count == 0:
+            return False
+        start = len(base) - count
+        cutoff = np.partition(base, start)[start]
+        if cutoff <= 0.0:
+            return False
+        # Adding a macro cannot evict a cell unless another cell reaches this cutoff.
+        tail = np.flatnonzero(base >= cutoff)
+        for k, (x, y) in enumerate(xy):
+            changed = _add_sparse_density_rect_jit(
+                values, mark, touched, 0, x, y, half_w, half_h, 1.0, gw, gh, rows, cols, base
+            )
+            n = len(tail)
+            for i, cell in enumerate(tail):
+                packed[i] = values[cell] if mark[cell] else base[cell]
+            for i in range(changed):
+                cell = touched[i]
+                mark[cell] = 0
+                if base[cell] < cutoff and values[cell] >= cutoff:
+                    packed[n] = values[cell]
+                    n += 1
+            if n == count:
+                total = packed[:n].sum()
+            else:
+                total = np.partition(packed[:n], n - count)[n - count :].sum()
+            out[k] = 0.5 * total / area / count
+        return True
+
+    @_numba_njit(cache=True, fastmath=False)
     def _batch_density_costs_jit(density_grids, density_count, grid_area, packed, out):
-        """Reduce each trial density grid with the scalar cost semantics."""
+        """Reduce full occupancy grids in reference order."""
         n_cells = density_grids.shape[1]
         for batch_idx in range(density_grids.shape[0]):
             count_nonzero = 0
@@ -1528,7 +1423,17 @@ class IncrementalScorer:
         self.n_nets = wl_cache["n_nets"]
 
         # Map each macro to the nets it touches.
-        self._build_macro_to_nets()
+        if "macro_net_tables" not in wl_cache:
+            self._build_macro_to_nets()
+            wl_cache["macro_net_tables"] = (
+                self.macro_to_nets,
+                self._macro_net_offsets,
+                self._macro_net_flat,
+            )
+        else:
+            self.macro_to_nets, self._macro_net_offsets, self._macro_net_flat = wl_cache[
+                "macro_net_tables"
+            ]
 
         # Match the evaluator's wirelength scaling.
         cw_, ch_ = plc.get_canvas_width_height()
@@ -1680,7 +1585,6 @@ class IncrementalScorer:
         # and are then sliced for smaller sources.
         self._soft_workspace_capacity = 0
         self._soft_workspace = {}
-        self._soft_congestion_packed = np.empty(n_congestion_values, dtype=np.float64)
         self._soft_congestion_prefix_h = np.empty(self.grid_row + 1, dtype=np.float64)
         self._soft_congestion_prefix_v = np.empty(self.grid_col + 1, dtype=np.float64)
         self._soft_density_packed = np.empty(self.dens_n_cells, dtype=np.float64)
@@ -1760,8 +1664,10 @@ class IncrementalScorer:
 
     def _compute_density_cost(self) -> float:
         """Compute density cost from the maintained occupancy grid."""
+        return self._density_cost(self.grid_occupied)
+
+    def _density_cost(self, go):
         cnt = self.dens_density_cnt
-        go = self.grid_occupied
         nz = go[go != 0.0]
         if nz.size == 0:
             return 0.0
@@ -1810,9 +1716,55 @@ class IncrementalScorer:
         self._swap_tail_baseline_cache = cached
         return cached
 
+    _cuda_trials = None
+    cuda_trials_scored = 0
+
+    def trial_engine(self, count):
+        """Leave small batches on the CPU to avoid a synchronous GPU round trip."""
+        if (
+            count < const.CUDA_TRIAL_MIN_TARGETS
+            or count * self.dens_n_cells < const.CUDA_TRIAL_MIN_CELLS
+        ):
+            return None
+        if self._cuda_trials is None:
+            from placer.scoring.cuda_trials import CudaTrials, supports_trials
+
+            self._cuda_trials = CudaTrials(self) if supports_trials(self) else False
+        return self._cuda_trials or None
+
+    def preserve_trial_state(self, prep, targets):
+        """Match the CPU scorer's mutable density state after scalar trials."""
+        if prep["kind"] == "hard" or prep["struct"] is None:
+            module = prep.get("i_module", prep.get("s_module"))
+            _trial_occupancy_roundoff(
+                self.grid_occupied,
+                targets,
+                *self._dens_half[module],
+                self.grid_w,
+                self.grid_h,
+                self.grid_col,
+                self.grid_row,
+            )
+
+    def _cuda_swaps(self, source, candidates, source_hard, target_hard):
+        engine = self.trial_engine(len(candidates))
+        if engine is None:
+            return None
+        a = self.committed_hard_pos if source_hard else self.committed_soft_pos
+        b = self.committed_hard_pos if target_hard else self.committed_soft_pos
+        ids = np.empty((len(candidates), 2), dtype=np.int64)
+        ids[:, 0] = source if source_hard else source + self.n_hard
+        ids[:, 1] = candidates if target_hard else candidates + self.n_hard
+        targets = np.empty((len(candidates), 2, 2))
+        targets[:, 0] = b[candidates]
+        targets[:, 1] = a[source]
+        return engine.scores(self, ids, targets)
+
     def _invalidate_swap_tail_baseline(self) -> None:
         """Invalidate swap tail metadata after committed scorer state changes."""
         self._swap_tail_baseline_cache = None
+        if self._cuda_trials:
+            self._cuda_trials.dirty = True
 
     def _batch_sparse_swap_congestion_costs(
         self,
@@ -1916,7 +1868,7 @@ class IncrementalScorer:
                 "raw_h": np.empty((batch_size, n_cells), dtype=np.float64),
                 "raw_v": np.empty((batch_size, n_cells), dtype=np.float64),
                 "bboxes": np.empty((batch_size, 4), dtype=np.int64),
-                "congestion": np.empty(batch_size, dtype=np.float64),
+                "packed": np.empty((batch_size, 2 * n_cells), dtype=np.float64),
                 "wirelength": np.empty(batch_size, dtype=np.float64),
                 "density_grids": np.empty((batch_size, self.dens_n_cells), dtype=np.float64),
                 "density": np.empty(batch_size, dtype=np.float64),
@@ -2072,11 +2024,10 @@ class IncrementalScorer:
                 np.ascontiguousarray(net_indices),
                 self.net_starts,
                 self.net_lengths,
-                self.ref_inv,
+                self.wl_cache["ref_idx"],
                 self.x_off,
                 self.y_off,
-                np.ascontiguousarray(pos_cache[self.unique_ref, 0]),
-                np.ascontiguousarray(pos_cache[self.unique_ref, 1]),
+                pos_cache,
             )
 
         starts_t = self.net_starts[net_indices]
@@ -2147,6 +2098,23 @@ class IncrementalScorer:
         a = self.macro_to_nets.get(i_module)
         return a if a is not None else np.empty(0, dtype=np.int64)
 
+    def take_routing_tables(self, previous):
+        """Transfer topology and scratch between sequential sweeps of one netlist."""
+        if self.plc is not previous.plc:
+            raise ValueError("cannot reuse routing tables across netlists")
+        for name in (
+            "_route_struct_cache",
+            "_route_struct_many_cache",
+            "_touched_cache2",
+            "_touched_cache_many",
+            "_cuda_trials",
+        ):
+            empty = getattr(self, name)
+            setattr(self, name, getattr(previous, name))
+            setattr(previous, name, empty)
+        if self._cuda_trials:
+            self._cuda_trials.dirty = True
+
     def _route_struct(self, module_idx: int):
         """Cached topology routing-struct for one macro's touched nets. Built once
         per module (placement-independent), reused across calls."""
@@ -2161,6 +2129,8 @@ class IncrementalScorer:
         key = tuple(sorted({int(m) for m in modules}))
         if not key:
             return None
+        if len(key) == 1:
+            return self._route_struct(key[0])
         cache = self._route_struct_many_cache
         if key not in cache:
             cache[key] = _build_net_routing_struct(self.plc, self._touched_nets_many(key))
@@ -2323,6 +2293,104 @@ class IncrementalScorer:
             {int(k): tuple(xy) for k, xy in zip(soft_indices, soft_targets)},
             move_kind="compound_move",
         )
+
+    def score_move_group_many(self, indices, targets):
+        """Score alternatives for one sorted margin unit on independent grids."""
+        indices = np.asarray(indices, dtype=np.int64)
+        targets = np.ascontiguousarray(targets, dtype=np.float64)
+        if (
+            indices.ndim != 1
+            or not indices.size
+            or np.any(np.diff(indices) <= 0)
+            or indices[0] < 0
+            or indices[-1] >= self.n_hard + self.num_soft
+            or targets.shape != (len(targets), len(indices), 2)
+            or not np.isfinite(targets).all()
+        ):
+            raise ValueError("invalid group members or targets")
+        if len(indices) == 2 and len(targets) == 1:
+            i, j = map(int, indices)
+            n = self.n_hard
+            hard_pos, soft_pos = self.committed_hard_pos, self.committed_soft_pos
+            a = hard_pos[i] if i < n else soft_pos[i - n]
+            b = hard_pos[j] if j < n else soft_pos[j - n]
+            if np.array_equal(targets[0], (b, a)):
+                if j < n:
+                    return np.array([self.score_swap_hard_hard(i, j)])
+                if i < n:
+                    return np.array([self.score_swap_hard_soft(i, j - n)])
+                return np.array([self.score_swap_soft_soft(i - n, j - n)])
+        nh = int(np.searchsorted(indices, self.n_hard))
+        hard, soft = indices[:nh], indices[nh:] - self.n_hard
+        modules = [self.hard_indices[i] for i in hard] + [self.soft_indices[i] for i in soft]
+        struct = self._route_struct_many(modules)
+        if not HAS_NUMBA or self.dens_n_cells < 10 or struct is None:
+            return np.array([self.score_move_group(hard, t[:nh], soft, t[nh:]) for t in targets])
+
+        touched = self._touched_nets_many(modules)
+        base = self._swap_tail_baseline()
+        old = np.vstack((self.committed_hard_pos[hard], self.committed_soft_pos[soft]))
+        half = np.array([self._dens_half[m] for m in modules])
+        h, v, hm, vm = self._group_grid_snapshot
+        h[:] = self.H_flat
+        v[:] = self.V_flat
+        box = _apply_net_routing_struct(self.plc, struct, -1.0, h, v)
+        raw_h, raw_v, boxes, hpwl = self._batch_routes(
+            targets, np.asarray(modules), struct, h, v, touched
+        )
+        for axis, limit in enumerate(box):
+            op = np.maximum if axis % 2 else np.minimum
+            op(boxes[:, axis], limit, out=boxes[:, axis])
+        delta = ((hpwl - self.per_net_hpwl[touched]) * self.net_weights[touched]).sum(axis=1)
+        wl = (self.total_wl_raw + delta) / self.wl_normalizer
+
+        out_h = out_v = None
+        if nh:
+            hm[:] = self.H_macro_flat
+            vm[:] = self.V_macro_flat
+            _apply_macro_routing_subset(self.plc, self._hard_slot_array(*hard), -1.0, vm, hm)
+            packed = self._soft_workspace["packed"][: len(targets)]
+            out_h, out_v = np.split(packed, 2, axis=1)
+            out_h[:] = hm
+            out_v[:] = vm
+            grid = (
+                self.grid_w,
+                self.grid_h,
+                self.grid_row,
+                self.grid_col,
+                self.plc.vrouting_alloc,
+                self.plc.hrouting_alloc,
+            )
+            if nh == 1:
+                _batch_blockage(targets[:, 0], tuple(half[0]), out_h, out_v, *grid)
+            else:
+                for k, target in enumerate(targets):
+                    _apply_macro_routing(out_v[k], out_h[k], *target[:nh].T, *half[:nh].T, *grid)
+        congestion = self._batch_sparse_swap_congestion_costs(raw_h, raw_v, boxes, out_h, out_v)
+        density = np.array(
+            [
+                _group_density_cost_jit(
+                    old,
+                    target,
+                    half,
+                    self.grid_occupied,
+                    base["density"],
+                    base["density_order"],
+                    self.dens_density_cnt,
+                    self.dens_grid_area,
+                    self.dens_grid_w,
+                    self.dens_grid_h,
+                    self.dens_grid_row,
+                    self.dens_grid_col,
+                    self._swap_density_mark,
+                    self._swap_density_delta,
+                    self._swap_density_touched,
+                    self._swap_density_candidates,
+                )
+                for target in targets
+            ]
+        )
+        return wl + 0.5 * density + 0.5 * congestion
 
     def _score_multi_move(self, modules, old_xy, new_xy, hard_slots) -> float:
         """Score a small multi-macro move, then restore committed state."""
@@ -2565,6 +2633,11 @@ class IncrementalScorer:
     def score_prepared_swap_hard_hard(self, prepared: dict, start: int, stop: int) -> np.ndarray:
         """Score one stable prefix of a prepared hard-hard source."""
         start, stop = int(start), int(stop)
+        scores = self._cuda_swaps(
+            prepared["source"], prepared["candidates"][start:stop], True, True
+        )
+        if scores is not None:
+            return scores
         cand = prepared["candidates"][start:stop]
         batch = self._score_hard_endpoint_swaps_many(
             int(prepared["source"]),
@@ -2758,9 +2831,11 @@ class IncrementalScorer:
 
         n_batch = int(b_modules.size)
         n_cells = self.grid_row * self.grid_col
-        raw_h = np.empty((n_batch, n_cells), dtype=np.float64)
-        raw_v = np.empty((n_batch, n_cells), dtype=np.float64)
-        bboxes = np.empty((n_batch, 4), dtype=np.int64)
+        workspace = self._soft_scoring_workspace(n_batch)
+        raw_h = workspace["raw_h"][:n_batch]
+        raw_v = workspace["raw_v"][:n_batch]
+        bboxes = workspace["bboxes"][:n_batch]
+        wirelength = workspace["wirelength"][:n_batch]
         a_xy = (
             prepared_a_xy
             if prepared_a_xy is not None
@@ -2771,7 +2846,7 @@ class IncrementalScorer:
             if prepared_pos_cache is not None
             else np.ascontiguousarray(_ensure_pos_cache(self.plc), dtype=np.float64)
         )
-        _batch_soft_swap_route_grids_jit(
+        _batch_swap_routes_jit(
             batch["a_module"],
             batch["b_modules"],
             a_xy,
@@ -2800,6 +2875,10 @@ class IncrementalScorer:
             self.grid_h,
             self.grid_row,
             self.grid_col,
+            self.per_net_hpwl,
+            self.total_wl_raw,
+            self.wl_normalizer,
+            wirelength,
         )
 
         cong_cache = self.plc._cong_cache
@@ -2818,8 +2897,8 @@ class IncrementalScorer:
         else:
             b_half_w = np.zeros(n_batch, dtype=np.float64)
             b_half_h = np.zeros(n_batch, dtype=np.float64)
-        h_macro = np.empty((n_batch, n_cells), dtype=np.float64)
-        v_macro = np.empty((n_batch, n_cells), dtype=np.float64)
+        packed = workspace["packed"][:n_batch]
+        h_macro, v_macro = packed[:, :n_cells], packed[:, n_cells:]
         _batch_hard_swap_macro_grids_jit(
             a_xy,
             b_xy,
@@ -2848,28 +2927,6 @@ class IncrementalScorer:
             v_macro,
         )
 
-        wirelength = np.empty(n_batch, dtype=np.float64)
-        _batch_soft_swap_wirelength_jit(
-            batch["a_module"],
-            batch["b_modules"],
-            a_xy,
-            b_xy,
-            batch["touched_offsets"],
-            batch["touched"],
-            self.net_starts,
-            self.net_lengths,
-            self.ref_inv,
-            self.unique_ref,
-            self.x_off,
-            self.y_off,
-            pos_cache,
-            self.per_net_hpwl,
-            self.net_weights,
-            self.total_wl_raw,
-            self.wl_normalizer,
-            wirelength,
-        )
-
         a_half_w, a_half_h = self._dens_half[a_module]
         b_half = np.asarray(
             [self._dens_half[int(module)] for module in b_modules], dtype=np.float64
@@ -2896,6 +2953,11 @@ class IncrementalScorer:
     def score_prepared_swap_soft_soft(self, prepared: dict, start: int, stop: int) -> np.ndarray:
         """Score one stable prefix of a prepared soft-soft source."""
         start, stop = int(start), int(stop)
+        scores = self._cuda_swaps(
+            prepared["source"], prepared["candidates"][start:stop], False, False
+        )
+        if scores is not None:
+            return scores
         return self._score_swap_soft_soft_many_impl(
             int(prepared["source"]),
             prepared["candidates"][start:stop],
@@ -2935,10 +2997,11 @@ class IncrementalScorer:
                 out[k] = self.score_swap_soft_soft(soft_a, int(soft_b))
             return out
 
-        n_cells = self.grid_row * self.grid_col
-        raw_h = np.empty((cand.size, n_cells), dtype=np.float64)
-        raw_v = np.empty((cand.size, n_cells), dtype=np.float64)
-        bboxes = np.empty((cand.size, 4), dtype=np.int64)
+        workspace = self._soft_scoring_workspace(cand.size)
+        raw_h = workspace["raw_h"][: cand.size]
+        raw_v = workspace["raw_v"][: cand.size]
+        bboxes = workspace["bboxes"][: cand.size]
+        wirelength = workspace["wirelength"][: cand.size]
         a_xy = (
             prepared_a_xy
             if prepared_a_xy is not None
@@ -2954,7 +3017,7 @@ class IncrementalScorer:
             if prepared_pos_cache is not None
             else np.ascontiguousarray(_ensure_pos_cache(self.plc), dtype=np.float64)
         )
-        _batch_soft_swap_route_grids_jit(
+        _batch_swap_routes_jit(
             batch["a_module"],
             batch["b_modules"],
             a_xy,
@@ -2983,6 +3046,10 @@ class IncrementalScorer:
             self.grid_h,
             self.grid_row,
             self.grid_col,
+            self.per_net_hpwl,
+            self.total_wl_raw,
+            self.wl_normalizer,
+            wirelength,
         )
 
         congestion = self._batch_sparse_swap_congestion_costs(
@@ -2991,27 +3058,6 @@ class IncrementalScorer:
             bboxes,
         )
 
-        wirelength = np.empty(cand.size, dtype=np.float64)
-        _batch_soft_swap_wirelength_jit(
-            batch["a_module"],
-            batch["b_modules"],
-            a_xy,
-            b_xy,
-            batch["touched_offsets"],
-            batch["touched"],
-            self.net_starts,
-            self.net_lengths,
-            self.ref_inv,
-            self.unique_ref,
-            self.x_off,
-            self.y_off,
-            pos_cache,
-            self.per_net_hpwl,
-            self.net_weights,
-            self.total_wl_raw,
-            self.wl_normalizer,
-            wirelength,
-        )
         a_half_w, a_half_h = self._dens_half[int(batch["a_module"])]
         b_half = np.asarray(
             [self._dens_half[int(module)] for module in batch["b_modules"]],
@@ -3078,6 +3124,11 @@ class IncrementalScorer:
     def score_prepared_swap_hard_soft(self, prepared: dict, start: int, stop: int) -> np.ndarray:
         """Score one stable prefix of a prepared hard-soft source."""
         start, stop = int(start), int(stop)
+        scores = self._cuda_swaps(
+            prepared["source"], prepared["candidates"][start:stop], True, False
+        )
+        if scores is not None:
+            return scores
         cand = prepared["candidates"][start:stop]
         batch = self._score_hard_endpoint_swaps_many(
             int(prepared["source"]),
@@ -3218,6 +3269,8 @@ class IncrementalScorer:
     def _trial_many_at(self, prep: dict, xy_array: np.ndarray) -> np.ndarray:
         """Score several hard targets after `_prepare_move`, preserving order."""
         xy = np.asarray(xy_array, dtype=np.float64).reshape(-1, 2)
+        if HAS_NUMBA and len(xy) > 1 and prep["struct"] is not None:
+            return self._trial_batch(prep, xy, prep["i_module"], hard=True)
         out = np.empty(xy.shape[0], dtype=np.float64)
         for k in range(xy.shape[0]):
             out[k] = self._trial_at(prep, xy[k])
@@ -3374,20 +3427,23 @@ class IncrementalScorer:
                 out[k] = self._trial_at_soft(prep, xy[k])
             return out
 
-        xy = np.ascontiguousarray(xy, dtype=np.float64)
+        return self._trial_batch(prep, xy, prep["s_module"], hard=False)
+
+    def _batch_routes(self, xy, modules, struct, base_h, base_v, touched):
         batch_size = xy.shape[0]
         workspace = self._soft_scoring_workspace(batch_size)
         raw_h = workspace["raw_h"][:batch_size]
         raw_v = workspace["raw_v"][:batch_size]
         bboxes = workspace["bboxes"][:batch_size]
-        struct_jit = prep["struct"]["jit"]
+        struct_jit = struct["jit"]
         pos_cache = np.ascontiguousarray(_ensure_pos_cache(self.plc), dtype=np.float64)
-        _batch_soft_route_grids_jit(
+        hpwl = np.empty((batch_size, len(touched)))
+        _batch_route_grids_jit(
             xy,
-            int(prep["s_module"]),
+            modules,
             pos_cache,
-            self.H_flat,
-            self.V_flat,
+            base_h,
+            base_v,
             raw_h,
             raw_v,
             bboxes,
@@ -3411,17 +3467,39 @@ class IncrementalScorer:
             self.grid_h,
             self.grid_row,
             self.grid_col,
+            (
+                touched,
+                self.net_starts,
+                self.net_lengths,
+                self.wl_cache["ref_idx"],
+                self.x_off,
+                self.y_off,
+                pos_cache,
+            ),
+            hpwl,
         )
+        return raw_h, raw_v, bboxes, hpwl
 
-        congestion = workspace["congestion"][:batch_size]
-        _batch_soft_congestion_costs_inplace_jit(
+    def _trial_batch(self, prep, xy, module, *, hard, shortlist=False):
+        xy = np.ascontiguousarray(xy)
+        batch_size = len(xy)
+        workspace = self._soft_scoring_workspace(batch_size)
+        touched = self._macro_nets(module)
+        raw_h, raw_v, bboxes, hpwl = self._batch_routes(
+            xy[:, None, :],
+            np.array([module]),
+            prep["struct"],
+            self.H_flat,
+            self.V_flat,
+            touched if hard else self._empty_int,
+        )
+        packed = workspace["packed"][:batch_size]
+        _batch_smoothed_routes_jit(
             raw_h,
             raw_v,
             bboxes,
             np.ascontiguousarray(self.H_smoothed.ravel()),
             np.ascontiguousarray(self.V_smoothed.ravel()),
-            self.H_macro_flat,
-            self.V_macro_flat,
             self.grid_h_routes,
             self.grid_v_routes,
             self._sm_row_lp if self.smooth_range > 0 else self._empty_int,
@@ -3435,15 +3513,63 @@ class IncrementalScorer:
             self.grid_col,
             self._soft_congestion_prefix_h,
             self._soft_congestion_prefix_v,
-            self._soft_congestion_packed,
-            congestion,
+            packed,
+            None if hard else self.H_macro_flat / self.grid_h_routes,
+            None if hard else self.V_macro_flat / self.grid_v_routes,
         )
 
-        touched = self._macro_nets(int(prep["s_module"]))
+        half_w, half_h = self._dens_half[module]
+        h, v = self.H_macro_flat, self.V_macro_flat
+        if hard and prep["macro_subset"].size:
+            # Reuse raw route storage once the affected strips have been smoothed.
+            raw_h[:] = h
+            raw_v[:] = v
+            h, v = raw_h, raw_v
+            _batch_blockage(
+                xy,
+                (half_w, half_h),
+                h,
+                v,
+                self.grid_w,
+                self.grid_h,
+                self.grid_row,
+                self.grid_col,
+                self.plc.vrouting_alloc,
+                self.plc.hrouting_alloc,
+            )
+        if hard:
+            packed[:, : self.dens_n_cells] += v / self.grid_v_routes
+            packed[:, self.dens_n_cells :] += h / self.grid_h_routes
+        count = self.dens_density_cnt
+        if count:
+            packed.partition(-count, axis=1)
+            tail = packed[:, -count:]
+            congestion = tail.mean(axis=1) if hard else _compensated_tail_mean(tail)
+        else:
+            congestion = packed.max(axis=1)
+
+        density_grids = workspace["density_grids"][:batch_size]
+        if hard:
+            delta = ((hpwl - self.per_net_hpwl[touched]) * self.net_weights[touched]).sum(axis=1)
+            wirelength = (self.total_wl_raw + delta) / self.wl_normalizer
+            _trial_occupancy_roundoff(
+                self.grid_occupied,
+                xy,
+                half_w,
+                half_h,
+                self.grid_w,
+                self.grid_h,
+                self.grid_col,
+                self.grid_row,
+                density_grids,
+            )
+            density = np.array([self._density_cost(row) for row in density_grids])
+            return wirelength + 0.5 * density + 0.5 * congestion
+
         wirelength = workspace["wirelength"][:batch_size]
         _batch_soft_wirelength_jit(
             xy,
-            int(prep["s_module"]),
+            module,
             np.ascontiguousarray(touched, dtype=np.int64),
             self.net_starts,
             self.net_lengths,
@@ -3451,7 +3577,7 @@ class IncrementalScorer:
             self.unique_ref,
             self.x_off,
             self.y_off,
-            pos_cache,
+            _ensure_pos_cache(self.plc),
             self.per_net_hpwl,
             self.net_weights,
             self.total_wl_raw,
@@ -3459,9 +3585,8 @@ class IncrementalScorer:
             wirelength,
         )
 
-        density_grids = workspace["density_grids"][:batch_size]
-        half_w, half_h = self._dens_half[int(prep["s_module"])]
-        _batch_soft_density_grids_jit(
+        density = workspace["density"][:batch_size]
+        if not shortlist or not _sparse_soft_density_jit(
             xy,
             half_w,
             half_h,
@@ -3470,16 +3595,32 @@ class IncrementalScorer:
             self.dens_grid_h,
             self.dens_grid_row,
             self.dens_grid_col,
-            density_grids,
-        )
-        density = workspace["density"][:batch_size]
-        _batch_density_costs_jit(
-            density_grids,
-            int(self.dens_density_cnt),
-            float(self.dens_grid_area),
+            count,
+            self.dens_grid_area,
+            self._swap_density_mark,
+            self._swap_density_delta,
+            self._swap_density_touched,
             self._soft_density_packed,
             density,
-        )
+        ):
+            _batch_soft_density_grids_jit(
+                xy,
+                half_w,
+                half_h,
+                self.grid_occupied,
+                self.dens_grid_w,
+                self.dens_grid_h,
+                self.dens_grid_row,
+                self.dens_grid_col,
+                density_grids,
+            )
+            _batch_density_costs_jit(
+                density_grids,
+                count,
+                self.dens_grid_area,
+                self._soft_density_packed,
+                density,
+            )
 
         return wirelength + 0.5 * density + 0.5 * congestion
 

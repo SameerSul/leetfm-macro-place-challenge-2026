@@ -28,12 +28,17 @@ Current behavior and validation:
 - Region margins are soft guides during the eight sweeps. Keep fixed and
   bridge roles, complete units and rigid bundles intact. Accept only fresh
   exact improvements above 1e-6. Finalize contacts at float32 precision
-  and require both box-corner and center-distance overlap checks. Revalidate
-  the starting floor if the final candidate loses its gain or fails a gate.
+  and require both box-corner and center-distance overlap checks. Compare the
+  legal start and finalized sweeps six and eight with a separate unpatched
+  float32 evaluator. Keep the selected sweep distinct from the last search
+  step in telemetry and recheck the winning floor.
 - Keep grouped DREAMPlace, cluster-consecutive legalization, confidence-based
   leaf safeguards, and complete final active/child/parent hierarchy audits.
   The legalizer reserves every fixed obstacle before placing movable macros,
-  including temporary recurrent anchors.
+  including temporary recurrent anchors. Check float32 bounds before seed
+  scoring and require hard legality at selection. An immutable prefilter
+  rejection ends a recursive branch. A later contract failure still allows
+  the prototype to supply anchors.
 - Soft hierarchy is confidence-calibrated. Explicit shared instance paths may
   form rigid compound bundles. Repeated flat-net support and hard affinity are
   evidence, not confirmed IP boundaries. Retain bounded one/two-hop propagation
@@ -74,6 +79,10 @@ Current behavior and validation:
   checks assume a legal baseline; complete final audits check every hard pair.
 - Preserve deterministic candidate order, exact-score quotas and retained-gain
   plateau scheduling. The shared region deadline ends at regional swaps.
+  Reuse only identical hard-only island measurements. In the main swaps,
+  only the final density soft-soft leg may skip on a hard-island failure.
+  Audit the round and exclude discarded accepts even when micro-shifts win.
+  Keep the separate micro-shift replay after the single direct coldspot kick.
   Post-swap passes use their own time guards. An expired region must never
   suppress triggered strong soft repair. Check this with
   `test/verification/_verify_post_swap_budget.py` in the DREAMPlace environment.
@@ -91,8 +100,9 @@ Current behavior and validation:
   graph prefilter/rescue, and weak/hot region reshaping have rejected or inert
   controls in the experiment ledger. Rejected CUDA overlap filtering, graph
   construction/affinity kernels, graph-corridor region bias, and RUDY seed wrappers
-  are removed. Retain the promising CPU split diagnostic and exact-gated GPU
-  soft-refinement replay; neither is a production promotion.
+  are removed. The production CPU split uses bounded temporary storage and
+  matches Python summation. Keep the original dense split control and
+  exact-gated GPU soft-refinement replay as offline diagnostics.
 - Preserve the 12 training names, the five IBM validation exclusions and
   the archived checkpoint and data lineage. Full-suite measurements are
   retests. The remaining supervised training and explanation tools are
@@ -285,12 +295,15 @@ scripts/                  Comparison + benchmark-conversion utilities.
   dependencies, and native imports. Build/launcher environment settings remain
   allowed. See `SETUP.md`; do not rely on edits only in the ignored install tree.
 - **DREAMPlace backend selection is explicit.** Set the source constant
-  `utils.constants.DREAMPLACE_GPU = True` for CUDA; the default `False` uses CPU even when the main process detects a GPU. CUDA cache
-  entries are separate; existing CPU cache keys remain unchanged. See
-  `ml_data/dreamplace_cuda/20260909/` for the focused backend comparison.
-  The requested normal-guard CUDA IBM sweep is AVG 1.1806, 17/17 VALID, zero
-  overlaps, and all final audits passing in 980.93s placer time (55 fresh CUDA
-  seed calls). This is not a paired CPU comparison; the default remains CPU.
+  `utils.constants.DREAMPLACE_GPU = True` for CUDA. The default `False` uses
+  CPU even when the main process detects a GPU. CUDA cache entries are
+  separate. Existing CPU keys remain unchanged. See [Progress](docs/PROGRESS.md)
+  for the paired solver checks.
+- **CUDA refinement is independent of DREAMPlace.** Keep the spatial and
+  incremental scoring kernels with their Python callers. CUDA proposal and
+  trial batches preserve CPU order, scalar trial rounding and sequential
+  commits. Compare same-input trajectories and final float32 placements
+  when changing either kernel. See [CUDA refinement](docs/ARCHITECTURE.md#cuda-refinement).
 - **DREAMPlace curvature scaling is already enabled.** The grouped stage sets
   `macro_place_flag=1` and `use_bb=1`, selecting DREAMPlace 4.1's short
   Barzilai-Borwein Nesterov update. A paper-faithful Zhang-Hager Armijo trial

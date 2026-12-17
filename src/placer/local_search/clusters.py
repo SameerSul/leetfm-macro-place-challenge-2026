@@ -16,7 +16,10 @@ expense of hierarchy.
 
 from __future__ import annotations
 
+import sys
+
 import numpy as np
+from numba import njit
 
 from utils import constants as const
 from placer.scoring.wirelength import _build_wl_cache
@@ -934,6 +937,28 @@ def _recursive_bisect_component(
     return out
 
 
+_COMPENSATE = sys.version_info >= (3, 12)
+
+
+@njit(cache=True)
+def _split_sums(weights, candidates, side):
+    """Match Python float sum in the original set iteration order."""
+    sums = np.empty(len(candidates))
+    for i, node in enumerate(candidates):
+        total = correction = 0.0
+        for other in side:
+            value = weights[node, other]
+            updated = total + value
+            if _COMPENSATE:
+                if abs(total) >= abs(value):
+                    correction += (total - updated) + value
+                else:
+                    correction += (value - updated) + total
+            total = updated
+        sums[i] = total + correction
+    return sums
+
+
 def _balanced_graph_split(
     members: np.ndarray,
     edge_weight: dict[tuple[int, int], float],
@@ -942,6 +967,11 @@ def _balanced_graph_split(
     min_size: int,
 ):
     member_set = {int(x) for x in members}
+    # Limit temporary affinity scratch to 8 MiB and avoid JIT dispatch for small splits.
+    weights = None
+    if 32 <= len(members) <= 1024:
+        slot = {int(node): k for k, node in enumerate(members)}
+        weights = np.zeros((len(members), len(members)))
     degree = {}
     total_weight = 0.0
     for i_raw in members:
@@ -951,6 +981,9 @@ def _balanced_graph_split(
             if j <= i:
                 continue
             w = _edge_lookup(edge_weight, i, j)
+            if weights is not None:
+                a, b = slot[i], slot[j]
+                weights[a, b] = weights[b, a] = w
             if w <= 0.0:
                 continue
             degree[i] = degree.get(i, 0.0) + w
@@ -969,11 +1002,21 @@ def _balanced_graph_split(
 
     while len(left) < members.size - min_size and left_area < target:
         best = None
-        for node in sorted(right):
-            to_left = sum(_edge_lookup(edge_weight, node, other) for other in left)
-            to_right = sum(
-                _edge_lookup(edge_weight, node, other) for other in right if other != node
+        nodes = sorted(right)
+        if weights is not None:
+            candidates = np.fromiter(map(slot.get, nodes), dtype=np.int64)
+            left_sums = _split_sums(weights, candidates, np.fromiter(map(slot.get, left), np.int64))
+            right_sums = _split_sums(
+                weights, candidates, np.fromiter(map(slot.get, right), np.int64)
             )
+        for k, node in enumerate(nodes):
+            if weights is None:
+                to_left = sum(_edge_lookup(edge_weight, node, other) for other in left)
+                to_right = sum(
+                    _edge_lookup(edge_weight, node, other) for other in right if other != node
+                )
+            else:
+                to_left, to_right = float(left_sums[k]), float(right_sums[k])
             balance_penalty = abs((left_area + float(areas[node])) - target) / max(target, 1.0)
             score = to_left - 0.35 * to_right - 0.05 * balance_penalty
             row = (score, degree.get(node, 0.0), -balance_penalty, -node, node)

@@ -47,7 +47,13 @@ uv run evaluate src/main.py --ng45         # four NanGate45 designs
 ```
 
 Every command runs the same spatial ranker and eight refinement sweeps.
-Ranking uses CUDA when available and the CPU otherwise. See the
+Ranking uses CUDA when available and the CPU otherwise. The optional
+[refinement kernels](docs/ARCHITECTURE.md#cuda-refinement) also require
+`cuda.bindings`, NVRTC and a supported GPU target of compute capability 7.0
+or newer. The locked Linux PyTorch environment supplies the bindings and
+NVRTC. Keep both `.cu` files with the placer sources. The first use compiles
+them in memory. Set `CUDA_DEVICE` in `src/utils/constants.py` to select the
+main process device. `DREAMPLACE_GPU` controls the separate solver. See the
 [benchmark results](docs/PROGRESS.md) for hardware and timing conditions.
 The evaluator reads IBM inputs from `external/MacroPlacement/Testcases/ICCAD04/`
 and NG45 inputs from `external/MacroPlacement/Flows/NanGate45/` (ariane133,

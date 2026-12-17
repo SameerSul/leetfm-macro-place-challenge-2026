@@ -1,5 +1,6 @@
 """PlacementCost loader helpers."""
 
+import pickle
 from pathlib import Path
 from typing import Optional
 
@@ -89,13 +90,13 @@ def _resolve_benchmark_dir(name: str, benchmark: Optional[Benchmark] = None) -> 
     return None
 
 
-def _load_plc(name: str, benchmark: Optional[Benchmark] = None):
+def _load_plc(name: str, benchmark: Optional[Benchmark] = None, *, cache: bool = True):
     """Load PlacementCost for exact proxy scoring (posix paths for Windows compat).
 
     Caches the loaded plc on the benchmark object as `_cached_plc` so repeated
     place() calls on the same benchmark in dev iteration skip the ~1-3s load.
     """
-    if benchmark is not None:
+    if cache and benchmark is not None:
         cached = getattr(benchmark, "_cached_plc", None)
         if cached is not None:
             return cached
@@ -116,7 +117,13 @@ def _load_plc(name: str, benchmark: Optional[Benchmark] = None):
                         else None
                     ),
                 )[1]
-        if plc is not None and benchmark is not None:
+        if cache and plc is not None and benchmark is not None:
+            # Clone only the locally parsed, pristine evaluator before any search patches.
+            # Keep its nodes, position arrays and routing caches completely independent.
+            try:
+                plc._checkpoint_plc = pickle.loads(pickle.dumps(plc, protocol=5))
+            except (pickle.PickleError, TypeError, AttributeError):
+                pass  # Custom evaluators can still be loaded separately at checkpoint time.
             setattr(benchmark, "_cached_plc", plc)
         return plc
     except Exception as exc:
